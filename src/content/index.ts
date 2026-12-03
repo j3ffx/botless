@@ -180,6 +180,7 @@ function pass(): void {
   const tiles = document.querySelectorAll<HTMLElement>('[data-botless-key], [data-botless-applied]');
   // Layout reads first, all together: reading positions between the DOM writes below would force a layout per tile.
   const visible = checksOn(settings) ? new Set([...tiles].filter((el) => el.dataset.botlessVid && onScreen(el))) : null;
+  const offers: [videoId: string, channelId: string | null][] = [];
   for (const el of tiles) {
     // The page can set these attributes too: only well-formed IDs are used (and learned).
     const vid = isVideoId(el.dataset.botlessVid) ? el.dataset.botlessVid : undefined;
@@ -190,15 +191,13 @@ function pass(): void {
     cid ??= vid ? vmap[vid] : undefined;
     if (!settings.enabled || !cid || !el.dataset.botlessKey) {
       // Channel-less tile (a Short): checking its video reveals both its channel and its AI label.
-      if (visible?.has(el) && vid && !cid && el.dataset.botlessKey) checker.offer(vid, null);
+      if (visible?.has(el) && vid && !cid && el.dataset.botlessKey) offers.push([vid, null]);
       if (el.dataset.botlessApplied) clearTile(el);
       continue;
     }
     const channelResult = verdictFor(cid);
     if (!channelResult) continue; // loading; the load callback schedules another pass
-    if (visible?.has(el) && vid && checkNeed(channels.get(cid) ?? undefined, overrides[cid])) {
-      checker.offer(vid, cid);
-    }
+    if (visible?.has(el) && vid && checkNeed(channels.get(cid) ?? undefined, overrides[cid])) offers.push([vid, cid]);
     // A video carrying YouTube's own AI label is AI content even if its channel isn't judged yet.
     const result = withVideoLabel(channelResult, !!vid && channels.get(cid)?.videos[vid] === 1, overrides[cid]);
     const action = result.verdict ? settings.actions[result.verdict] : 'none';
@@ -210,6 +209,9 @@ function pass(): void {
     el.dataset.botlessApplied = sig;
     if (result.verdict === 'ai') noteFlagged(vid);
   }
+  // The checker takes its newest offer first, so offer from the bottom up: of the tiles on screen now, the first
+  // one in reading order is checked first.
+  for (let i = offers.length - 1; i >= 0; i--) checker.offer(...offers[i]!);
   if (pendingPairs.size) scheduleFlush();
   // The owner area renders lazily and YouTube re-renders it on navigation; restore the pill if it's gone.
   if (page && pageResult && pillVisible(pageResult) && !document.querySelector('.botless-owner')) {
