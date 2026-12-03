@@ -56,8 +56,10 @@ Every threshold can be changed in Settings. The internal weights are in `WEIGHTS
 YouTube currently shows **"How this was made → Made with AI"** in the description. The older wording was
 "Altered or synthetic content". The same section is **also used for "Auto-dubbed"**, which is YouTube's
 own translation dubbing, not a creator disclosure. Auto-dubbed videos are deliberately **not** counted.
-Matching uses the help-center article ID in the "Learn more" link, so it works in any UI language. The
-full findings, with real data samples, are in [`docs/YOUTUBE-DOM.md`](docs/YOUTUBE-DOM.md).
+Matching uses the help-center article ID in the "Learn more" link, so it works in any UI language. Since
+May 2026 YouTube also shows an "AI" badge under the player on most labeled videos; Botless keeps reading
+the description section, which every labeled video has. The full findings, with real data samples, are in
+[`docs/YOUTUBE-DOM.md`](docs/YOUTUBE-DOM.md).
 
 ### The disclosure is read only on pages you open
 
@@ -251,14 +253,14 @@ Dev-only helpers (not shipped):
 ## Known limitations
 
 - Desktop `www.youtube.com` only (not `m.youtube.com`, not YouTube Music).
-- Botless only knows what YouTube discloses: an AI video its creator didn't label goes undetected, unless you
-  mark the channel yourself.
+- Botless only knows what YouTube discloses: an AI video that carries no label goes undetected, unless you
+  mark the channel yourself. YouTube requires the label for realistic content, and adds it itself where it
+  detects photorealistic AI; cartoon-like or plainly unreal AI videos usually have none.
+  [`docs/SURVEY.md`](docs/SURVEY.md) measures how common the label is.
 - Verdicts reflect what you have watched. That is local and private, but it starts empty.
 - Shorts tiles carry no channel data. They are badged on the channel's own page, in search "Latest
   Shorts from X" shelves, when the video was already seen elsewhere, or once a background check
   (Active mode) has looked the Short up. Without Active mode, mixed Shorts shelves stay unbadged.
-- While YouTube's channel feeds are down, a first label can't be confirmed, so that channel stays
-  *Inconclusive* until it can.
 - YouTube markup changes. All selectors are listed in `docs/YOUTUBE-DOM.md` and kept in a few constants
   (`TILE_SELECTOR`, `THUMB`, `ITEM_ROOT`, `OWNER_TARGET`).
 

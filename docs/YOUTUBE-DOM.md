@@ -1,8 +1,9 @@
 # YouTube DOM & data findings
 
-Inspected live on **2026-09-28**, desktop `www.youtube.com`, logged out, English UI. YouTube changes its
-markup often. When something breaks, re-check the items below first. Every selector and data path the
-extension relies on is listed here.
+Inspected live on **2026-09-28**, desktop `www.youtube.com`, logged out, English UI; the AI disclosure (§1) and
+the background-check request (§5) were checked again on **2026-12-03**. YouTube changes its markup often. When
+something breaks, re-check the items below first. Every selector and data path the extension relies on is
+listed here.
 
 ## 1. Official AI disclosure
 
@@ -46,7 +47,8 @@ Rendered DOM:
 
 The same `howThisWasMadeSectionViewModel` also appears on videos that YouTube **automatically dubbed**.
 That is not a creator AI disclosure. In a sample of 11 AI-music search results, **4 of the 5** videos with
-the section were only auto-dubbed:
+the section were only auto-dubbed. By December 2026 it was on **44% of the Shorts feed** and 27% of everyday
+videos ([survey](SURVEY.md)):
 
 ```json
 { "bodyHeader": { "content": "Auto-dubbed" },
@@ -64,18 +66,45 @@ If you only check that the section exists, many ordinary channels would be flagg
 | Link to `support.google.com/youtube/answer/15447836` | **Made with AI** → counts as AI |
 | Link to `…/answer/14328491` | Older "Altered or synthetic content" article → counts as AI |
 | Link to `…/answer/15569972` | **Auto-dubbed** → explicitly *not* AI |
-| Header/body text (English fallback) | `Made with AI`, `Altered or synthetic`, `altered or fully generated`, `digitally altered/generated` |
+| Link to `…/answer/15446725` | **Captured with a camera** (the file's C2PA metadata shows an unaltered recording) → *not* AI. Reported by other projects; none seen in 500 surveyed videos. |
+| Header/body text (English fallback) | `Made with AI`, `Altered or synthetic`, `altered or fully generated`, `digitally altered/generated`; `Auto-dubbed` / `Automatically dubbed` for the dubbing |
 
 The spec mentioned "Altered or synthetic content". That wording is **no longer what YouTube shows**. The
-current label is "Made with AI". The old wording is kept as a text fallback. The `hl=` URL parameter was
-ignored during this session (the header stayed English), so **localized header text is unverified**.
-That is why the help-article ID is checked first.
+current label is "Made with AI". The old wording is kept as a text fallback.
+
+The header and body are **translated**, the link is not (verified 2026-12-03 by asking for the same videos with
+`hl` set to fr, de, ja, es, pt and hi): "Créé avec l'IA", "Mit KI erstellt", "AI 生成", "Creado con IA", "Criado
+com IA" all link to `answer/15447836`, and "Doublé automatiquement", "Automatisch synchronisiert", "オートダビング"
+to `answer/15569972`. So the English text fallback only ever helps an English page: the help-article ID is what
+makes detection work in every language, and is checked first.
 
 We only look inside `howThisWasMadeSectionViewModel`, never at titles or descriptions. A creator who
 writes "made with AI" in a title does not trigger the signal.
 
-We did not find a separate in-player "Altered or synthetic content" overlay on the sampled videos. Such
-an overlay has been reported for sensitive topics. If one appears, it would need to be added here.
+### The "AI" badge and chip (since 2026-05-27)
+
+YouTube now shows the label [in two tiers](https://blog.youtube/news-and-events/improving-ai-labels-viewers-creators/):
+photorealistic or meaningfully altered content gets a visible label, directly below the player on videos and as
+an overlay on Shorts; non-realistic or animated content keeps the description section only. Where YouTube
+detects significant photorealistic AI that wasn't disclosed, it adds the label itself. In the data (verified
+2026-12-03):
+
+```
+watch:   contents.twoColumnWatchNextResults.results.results.contents[].videoPrimaryInfoRenderer.badges[]
+           .metadataBadgeRenderer { icon: { iconType: "INFO" }, label: "AI",
+                                    accessibilityData: { label: "AI: Content was made with AI" } }
+Shorts:  overlay.reelPlayerOverlayRenderer.playerOverlay.reelPlayerOverlayViewModel.metapanel
+           .reelMetapanelViewModel.metadataItems[].reelCarouselViewModel.buttonViewModels[]
+           .reelCarouselButtonViewModel.buttonViewModel.buttonViewModel
+             { iconName: "INFO", title: "AI", accessibilityText: "AI: Content was made with AI",
+               onTap → showEngagementPanelEndpoint "engagement-panel-structured-description" }
+```
+
+**Botless doesn't read them, on purpose.** Of 127 labeled videos checked again on 2026-12-03, 122 had the badge
+and all 127 had the description section; of 70 unlabeled ones, none had the badge. So the section is the
+complete source, and it carries the language-independent help link, which the badge doesn't (its text is the
+only way to recognise it). If a video ever shows the badge without the section, these paths are where to look.
+An "Auto-dubbed" badge (`iconType: "PERSON_RADAR_FILLED"`) can sit in the same `badges` list.
 
 ### Reading it fresh after SPA navigation
 

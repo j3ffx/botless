@@ -15,7 +15,7 @@ Updates go through `CLAUDE.md` → CI and releases.
 | 2026-09-28 | Match the label by help-article ID first, text second. | Language independent. Verified with a non-English YouTube UI. |
 | 2026-09-28 | Don't use the YouTube Data API. | Needs a key, network and permissions. The page already has the label (`docs/YOUTUBE-DOM.md` §4). |
 | 2026-09-28 | Background checks go to youtube.com only, **without cookies**, 3 s apart (fixed), with a daily limit (setting, default 150). | Cookieless requests can't touch the account or history. Request *rate* is what bot detection reacts to, so the spacing isn't user-tunable. 150 is a cautious guess: YouTube publishes no limit. |
-| 2026-09-28 | One labeled video never makes a channel "Probably AI" (needs 2 of 2 by default). Checks confirm a first label with one more video from the channel's RSS feed. | The newest We R Cinephiles Short had no label although others did. |
+| 2026-09-28 | One labeled video never makes a channel "Probably AI" (needs 2 of 2 by default). Checks confirm a first label with one more of the channel's videos. | The newest We R Cinephiles Short had no label although others did. Measured on 2026-12-03 ([survey](SURVEY.md)): of 20 channels with a labeled video, 17 had the label on their newest other upload and 3 on none of five. |
 | 2026-09-29 | The popup has **at most 2 switches**: Botless on/off, and **Active mode**. Finer options live in Settings. | Keeps the popup simple: one switch for "on", one for "may talk to YouTube". |
 | 2026-09-29 | The second switch is named **"Active mode"**, off by default. Off = fully local, no requests of its own. | Clearer than the earlier "Connect to YouTube". Off by default for privacy. |
 | 2026-09-29 | **Removed** "Don't recommend channel" / "Not interested" (acting through YouTube's ⋮ menu, with buttons and an auto mode). | It acted regardless of the display mode and wasn't reliable in real use. "Hide completely" covers the need. **Don't reintroduce actions on the user's YouTube account without discussing it first.** Research kept in `docs/YOUTUBE-DOM.md` §6. |
@@ -26,12 +26,16 @@ Updates go through `CLAUDE.md` → CI and releases.
 | 2026-09-29 | The smoke test runs in **Chrome for Testing**, fully offline: requests from the YouTube tab, the popup and Settings are intercepted, and it fails on any request while Active mode is off or on any page loading something from outside the extension. The service worker has no network code at all, which the static checks enforce (tests/invariants.test.ts, scripts/check-dist.mjs). | Branded Chrome ignores `--load-extension` since v137. Offline keeps CI deterministic and never touches real YouTube. |
 | 2026-09-30 | The phase 2 **vote controls are hidden** from the popup and Settings. The hooks stay in the code. | Phase 2 has no spec: the store listing shouldn't promise a feature that may never ship. |
 | 2026-09-30 | The icon stays the **split circle** (half red "AI", half white ring "human"), resized to the store's 96 px artwork. | Picked from four designs (also a crossed-out bot, a shield and a "B" monogram). |
-| 2026-10-01 | A failed **channel feed only skips that confirmation**. Only 429 and 403 from it pause the checks. | YouTube's RSS feeds go down on their own (404 or 5xx for channels that exist). That says nothing about Botless's request rate. |
 | 2026-10-01 | Releases are tested on **live YouTube** by hand (`npm run live-test`), never in CI. | The offline smoke test can't see YouTube itself; the live test found real bugs it missed. In CI, it would hit YouTube from shared IPs on every push. |
 | 2026-10-01 | The project site loads **nothing from other sites**; the demo video only loads when clicked, from `youtube-nocookie.com`. | Same privacy stance as the extension. |
 | 2026-10-05 | A **welcome page** opens once, on first install. Static HTML, no script. | Verdicts need a few watched videos, so a new user saw nothing happen and could think Botless was broken. Google also ranks listings partly on onboarding. |
 | 2026-10-05 | Store uploads run from a **workflow with no stored key** (`store.yml`: GitHub's OIDC token for a short-lived Google token). | Nothing to leak, and Google only accepts tokens from that workflow on `main`. |
 | 2026-12-03 | Botless also goes on **Edge Add-ons**, with the same zip, uploaded by a manual workflow (`edge.yml`) that stores an **API key** as a repository secret. | Another store at no code cost: the smoke test passes in Edge, checked weekly. Edge has no keyless sign-in, so this is the one stored key; it only reaches the upload step, and `status` tracks its expiry. Details in `docs/EDGE.md`. |
+
+| 2026-12-03 | Background checks use **one request**: YouTube's `next`, asked for only the fields a check reads, together with the channel's **uploads playlist**. The channel RSS feed is no longer used. | 2–8 KB per check instead of 330–560 KB. The uploads come with the first answer, so confirming a label takes 2 requests instead of 3, and no longer depends on the feed, which was often down (it left channels *Inconclusive*). One endpoint is also simpler to explain in the privacy policy. Details in `docs/YOUTUBE-DOM.md` §5. |
+| 2026-12-03 | Tiles on screen are checked in **reading order**. | A check takes 3 seconds, so the order is what users see. They used to be checked from the bottom of the screen upwards. |
+| 2026-12-03 | Still **no verdict from keywords** (titles, hashtags or descriptions that say "AI"), and no bundled list of channels. | Measured ([survey](SURVEY.md)): in 255 everyday videos, the 4 that said so in text already carried the label; in searches about AI, the unlabeled ones that said so were split between AI videos and people reviewing AI tools. The public channel lists are keyed by handle, under licenses that don't fit GPL, or unreviewed. |
+| 2026-12-03 | The prevalence of the label is **measured, by a script** (`npm run survey`), and the results are kept in `docs/SURVEY.md`. | "Is there more AI than before?" needs a baseline taken the same way each time. Manual only, like the live test: it talks to youtube.com. |
 
 ## Open items
 
@@ -42,20 +46,34 @@ Updates go through `CLAUDE.md` → CI and releases.
   - The service worker has a `vote` message that returns "phase 2": a vote client would plug in there.
   - The popup and Settings need their vote controls back.
   - A backend also needs a `host_permissions` entry for its origin, a privacy policy update, and opt-in consent.
-- **Confirmations depend on the channel feed.** While it's down, a first label stays *Inconclusive*. A fallback
-  would ask YouTube for the channel's videos another way: a new request, so `PRIVACY.md` and `docs/STORE.md`
-  would change too.
-- **Unverified:** the localized label *text* fallback (the article-ID match covers it in practice), and
-  `m.youtube.com` / YouTube Music (unsupported).
+- **The label covers part of AI video only.** YouTube requires it for realistic content and, since May 2026,
+  adds it itself to photorealistic AI it detects; animated or plainly unreal AI needs none. Botless can't see
+  that part without another kind of evidence (see the ideas below, and why keywords were measured and set aside).
+- **Channels that label most uploads, not all.** 2 of 20 surveyed channels had the label on about 5 of 6. With
+  the default "90% of seen videos", such a channel goes back to *Inconclusive* once an unlabeled video is seen.
+  The survey showed nothing between 50% and 80%, so a default around 75% would keep them *Probably AI*. Not
+  changed: the sample is small, and the threshold is a setting.
+- **Speed of the first verdicts on a page.** Checks are 3 seconds apart, so a screen of unknown channels takes
+  half a minute or more. Letting the first two or three go out together (same average rate) would show the
+  top tiles' verdicts in about a second. Not done: the fixed spacing is deliberate (decision of 2026-09-28),
+  and what bursts do to YouTube's bot detection is unknown.
+- **"Captured with a camera".** YouTube shows it in the same section for unaltered recordings whose file proves
+  it (C2PA). It could count as evidence for *Probably Human*. None was seen in 500 surveyed videos.
+- **Unverified:** `m.youtube.com` and YouTube Music (unsupported). YouTube Music has shown an AI label on its
+  player page since October 2026. (The label in other languages was verified on 2026-12-03: the text is
+  translated, the help link Botless matches is not.)
 
 ## Ideas discussed, not built
 
 Ranked by how they were assessed:
 
 1. **Upload-pattern signal** (AI farms: many near-identical uploads a day, or a new channel with hundreds of
-   videos). Useful, but news and clip channels behave the same way, so only as a weak, optional signal.
-2. **Keyword hints** ("Suno", "Udio", "#aimusic", "AI generated" in titles and descriptions). Weak,
-   optional.
+   videos). Useful, but news and clip channels behave the same way, so only as a weak, optional signal. Since
+   2026-12-03 a check's answer could include the channel's number of uploads and the video's position among
+   them (`totalVideos`, `currentIndex` in `docs/YOUTUBE-DOM.md` §5), at no extra request.
+2. **Keyword hints** ("Suno", "Udio", "#aimusic", "AI generated" in titles and descriptions). Measured on
+   2026-12-03 and set aside (decision above): no gain in everyday browsing, false positives on people who
+   review AI tools.
 3. **Shared data / community votes** (phase 2). This is the real fix for the cold start, but it needs a
    server, a privacy notice and consent.
 4. **Other browsers.** Edge, Brave and Opera can use the same build (Edge Add-ons listing: `docs/EDGE.md`). Firefox needs a small port. The

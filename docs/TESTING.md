@@ -21,12 +21,14 @@ npm install && npm run build
 
 ## Known test videos
 
-These are real videos, checked on 2026-09-28. They can disappear or change labels over time.
+These are real videos, checked on 2026-09-28 and again on 2026-12-03. They can disappear or change labels over
+time.
 
 | ID | Channel | What it's for |
 |---|---|---|
 | `ZneqyXsgpO4` | We R Cinephiles (`UCZy_1WNgqZXMqrYeKoX-n1A`) | Has YouTube's **"Made with AI"** label. It's a Short, so it also plays at `/watch`. |
-| `TCp_fT90F5s` | We R Cinephiles | Newest Short of that channel, **no** label. Shows why one label alone must not mean "Probably AI". |
+| `TCp_fT90F5s` | We R Cinephiles | A Short of that channel with **no** label. Shows why one label alone must not mean "Probably AI". |
+| `6bOklwBi8Ek` | Serene Video AI (`UCvijdyFm0MaUpuayV-OIfyg`) | A regular video with the label **and** YouTube's own "AI" badge under the player (since May 2026). Botless reads the description section, not that badge. |
 | `LKQMw1WGL78` | KEEMOKAZI (`UCMOLiZpKXp-w5CNfqJObQUw`) | **Auto-dubbed** only. Must **not** count as AI. |
 | `JsBZOcqZerk`, `NIk_0AW5hFU`, `J1WoNuemKOg` | Veritasium (`UCHnyfMqiRRG1u-2MsSQLbXA`) | Ordinary, unlabeled videos. Handy for "mark as AI" tests. |
 
