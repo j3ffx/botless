@@ -109,31 +109,55 @@ try {
   };
   const hosts = new Set();
   const log = [];
-  let requests = 0, feeds = 0;
-  const feedStatuses = [];
+  const paths = new Set();
+  let requests = 0, whole = 0, withUploads = 0;
   page.on('request', (req) => {
     if (!fromExtension(req)) return;
     const u = new URL(req.url());
     requests++;
-    if (u.pathname === '/feeds/videos.xml') feeds++;
     hosts.add(u.host);
+    paths.add(u.pathname);
+    if (!u.searchParams.has('fields')) whole++;
+    if (/"playlistId":"UU/.test(req.postData() ?? '')) withUploads++;
   });
   page.on('response', (r) => {
     if (!fromExtension(r.request())) return;
     log.push(`${r.status()} ${r.url().slice(24, 90)}`);
-    if (r.url().includes('/feeds/videos.xml')) feedStatuses.push(r.status());
   });
   page.on('requestfailed', (r) => fromExtension(r) && log.push(`FAILED ${r.failure()?.errorText} ${r.url().slice(24, 90)}`));
 
-  /** Opens a URL; declines non-essential cookies on a consent page; stops on YouTube's robot check. */
+  /**
+   * Where YouTube asks a new visitor about cookies, it does so once: on its consent page, sometimes a few seconds
+   * after the page loaded (on 2026-12-03 that left the first test page on the consent host, with nothing to
+   * check), or in a dialog over the page. Declines non-essential cookies, then loads `url` again.
+   */
+  let consentSettled = false;
+  async function settleConsent(url) {
+    let asked = false;
+    for (let i = 0; i < 12 && !asked; i++) {
+      if (/consent\./.test(page.url())) {
+        const btn = await page.$('button[aria-label^="Reject"], form[action*="reject"] button').catch(() => null);
+        if (btn) await Promise.all([page.waitForNavigation({ timeout: 30_000 }).catch(() => {}), btn.click()]);
+        console.log('  (consent page: rejected non-essential cookies)');
+        asked = true;
+      } else {
+        // The page may be navigating away right now: a failed lookup or click just means "look again".
+        const btn = await page.$('ytd-consent-bump-v2-renderer button[aria-label^="Reject"]').catch(() => null);
+        if (btn && (await btn.click().then(() => true, () => false))) {
+          console.log('  (consent dialog: rejected non-essential cookies)');
+          asked = true;
+          await sleep(1_500);
+        } else await sleep(500);
+      }
+    }
+    consentSettled = true; // declined, or not asked within 6 s: this connection isn't asked at all
+    if (asked) await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+  }
+
+  /** Opens a URL; declines non-essential cookies the first time; stops on YouTube's robot check. */
   async function open(url) {
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45_000 });
-    if (/consent\./.test(page.url())) {
-      const btn = await page.$('button[aria-label^="Reject"], form[action*="reject"] button');
-      if (btn) await Promise.all([page.waitForNavigation({ timeout: 30_000 }).catch(() => {}), btn.click()]);
-      console.log('  (consent page: rejected non-essential cookies)');
-      if (URL.parse(page.url())?.hostname !== 'www.youtube.com') await page.goto(url, { waitUntil: 'domcontentloaded' });
-    }
+    if (!consentSettled) await settleConsent(url);
     if (await page.$('iframe[src*="recaptcha"], #captcha-form')) {
       throw new Error('YouTube is showing its robot check to this connection (VPN? too many runs?). Try again later.');
     }
@@ -168,8 +192,26 @@ try {
   await open('https://www.youtube.com/results?search_query=We+R+Cinephiles');
   await page.waitForSelector('[data-botless-cid]', { timeout: 20_000 }).catch(() => {});
   await sleep(4_000);
-  const stamped = await page.$$eval('[data-botless-cid]', (els) => els.length);
-  check(stamped > 3, `search tiles carry their channel IDs (${stamped})`);
+  // What YouTube returns for this search varies from one visit to the next (one or more videos, with or without
+  // the channel's own Shorts shelf): check what is there, and say what it was.
+  const found = await page.evaluate(() => {
+    const title = (el) => el.querySelector('yt-shelf-header-layout, yt-section-header-view-model, h2')?.textContent?.trim() ?? '';
+    const videos = [...document.querySelectorAll('ytd-video-renderer')].filter((el) => !el.closest('ytd-ad-slot-renderer'));
+    const own = [...document.querySelectorAll('grid-shelf-view-model')].filter((el) => /latest shorts from/i.test(title(el)));
+    const shorts = own.flatMap((el) => [...el.querySelectorAll('[data-botless-vid]')]);
+    const list = document.querySelector('ytd-item-section-renderer #contents');
+    return {
+      videos: videos.length,
+      stamped: videos.filter((el) => el.dataset.botlessCid).length,
+      shorts: shorts.length,
+      attributed: shorts.filter((el) => el.dataset.botlessCid).length,
+      layout: [...(list?.children ?? [])].map((el) => (el.localName === 'grid-shelf-view-model' ? `shelf "${title(el)}"` : el.localName)).join(', '),
+    };
+  });
+  check(found.videos > 0 && found.stamped === found.videos, `search tiles carry their channel IDs (${found.stamped} of ${found.videos})`);
+  if (found.shorts) check(found.attributed === found.shorts, `the channel's own Shorts shelf is attributed to it (${found.attributed} of ${found.shorts})`);
+  else skip('no "Latest Shorts from …" shelf in the results this time');
+  if (found.stamped !== found.videos || found.attributed !== found.shorts) console.log(`  results: ${found.layout}`);
   const badged = await page.$$eval(`[data-botless-cid="${CINEPHILES}"] .botless-badge`, (els) => els.map((e) => e.textContent.trim()));
   check(badged.length > 0, `that channel's tiles are badged in search (${badged.length}: ${[...new Set(badged)].join(', ')})`);
   check(requests === 0, `no requests of Botless's own with Active mode off (${requests})`);
@@ -190,13 +232,14 @@ try {
   const all = await storage(null);
   const learned = Object.keys(all).filter((k) => k.startsWith('c:') && !before.has(k));
   check(learned.length > 2, `channels are learned without opening videos (${learned.length} new)`);
-  check(feeds > 0, `first labels get a confirming check (${feeds} channel feeds read)`);
   const confirmed = learned.map((k) => all[k]).filter((r) => r.cached?.verdict === 'ai').map((r) => `${r.name} ${JSON.stringify(r.videos)}`);
-  if (feeds > 0 && !feedStatuses.includes(200)) {
-    // YouTube's channel feeds are often down; confirmations then can't happen (not Botless's fault).
-    skip(`skipped "channels reach Probably AI on their own": YouTube's channel feeds are down (${feedStatuses.join(', ')})`);
-  } else {
-    check(confirmed.length > 0, `channels reach Probably AI on their own, with default thresholds (${confirmed.join('; ') || 'none'})`);
+  check(confirmed.length > 0, `channels reach Probably AI on their own, with default thresholds (${confirmed.join('; ') || 'none'})`);
+  // Releases after 0.2.0 (and any local build): one endpoint, trimmed answers, and the channel's uploads asked
+  // for along with the check.
+  if (!expected || expected.localeCompare('0.2.0', undefined, { numeric: true }) > 0) {
+    check([...paths].every((p) => p === '/youtubei/v1/next'), `they only use YouTube's "next" endpoint (${[...paths].join(', ')})`);
+    check(whole === 0, `every check asks only for the fields it reads (${whole} whole answers)`);
+    check(withUploads > 0, `checks ask for the channel's uploads, to confirm a first label (${withUploads} of ${requests})`);
   }
 
   await setSettings({ youtubeRequests: false });
