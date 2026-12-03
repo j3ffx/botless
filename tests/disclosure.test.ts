@@ -64,7 +64,18 @@ describe('classifySection', () => {
 
   it('falls back to English text, including the older wording', () => {
     expect(classifySection({ header: 'Altered or synthetic content', body: '', urls: [] })).toBe('ai');
+    expect(classifySection({ header: 'Automatically dubbed', body: '', urls: [] })).toBe('auto-dubbed');
     expect(classifySection({ header: 'Something else', body: '', urls: [] })).toBe('none');
+  });
+
+  it('does not count "Captured with a camera" (the same section, for unaltered recordings) as AI', () => {
+    const camera = {
+      header: 'Captured with a camera',
+      body: 'This content was captured using a camera or other recording device. Learn more',
+      urls: ['//support.google.com/youtube/answer/15446725?hl=en'],
+    };
+    expect(classifySection(camera)).toBe('none');
+    expect(classifySection({ ...camera, urls: [] })).toBe('none');
   });
 });
 

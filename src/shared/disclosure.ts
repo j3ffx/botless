@@ -17,7 +17,9 @@
  *     .ytwHowThisWasMadeSectionViewModelBodyText a  -> support.google.com/youtube/answer/15447836
  *
  * PITFALL: the same "How this was made" section is reused for YouTube's automatic dubbing
- * ("Auto-dubbed", answer/15569972). That is NOT a creator AI disclosure and must not count.
+ * ("Auto-dubbed", answer/15569972), found on 44% of the Shorts feed in December 2026 (docs/SURVEY.md). That is
+ * NOT a creator AI disclosure and must not count. Neither does "Captured with a camera" (answer/15446725), which
+ * says the opposite: the file's C2PA metadata shows an unaltered recording.
  *
  * Classification order: help-article ID (language independent) first, then English text as a fallback
  * (older label wording was "Altered or synthetic content").
@@ -28,7 +30,8 @@ export const AI_ANSWER_IDS = new Set(['15447836', '14328491']);
 export const AUTODUB_ANSWER_IDS = new Set(['15569972']);
 
 const AI_TEXT = [/made with ai/i, /altered or synthetic/i, /altered or fully generated/i, /digitally (?:altered|generated)/i];
-const AUTODUB_TEXT = [/auto-?dubbed/i, /audio tracks .* automatically generated/i];
+// "Automatically dubbed" was reported as the header in March 2026; "Auto-dubbed" is what YouTube showed on 2026-12-03.
+const AUTODUB_TEXT = [/auto-?dubbed/i, /automatically dubbed/i, /audio tracks .* automatically generated/i];
 
 /**
  * The article ID of a YouTube help link (`//support.google.com/youtube/answer/<id>?hl=…`), or null. The host is
