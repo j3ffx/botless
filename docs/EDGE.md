@@ -20,7 +20,7 @@ not a personal one (see CLAUDE.md → Store images): a new MSA created **with th
    MSA and register in the **Microsoft Edge** program.
 2. **Account type: Individual.** This can't be changed later, and Company verification takes days to weeks
    and needs a company approver.
-3. **Country/region:** France (read-only afterwards).
+3. **Country/region:** the owner's (read-only afterwards).
 4. **Publisher display name:** `j3ffx` (the store shows it as the author; 50 characters max).
 5. Contact info, then accept the **Microsoft Store App Developer Agreement**.
 
