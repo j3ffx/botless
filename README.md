@@ -17,7 +17,7 @@ Website: [j3ffx.github.io/botless](https://j3ffx.github.io/botless/)
 Install it from the
 [Chrome Web Store](https://chromewebstore.google.com/detail/botless-for-youtube/dcjchknlcighdakohbpgnmmhfpibnjne).
 Chromium browsers that accept Chrome Web Store extensions (Edge, Brave, Opera) can use the same listing.
-An Edge Add-ons listing is being prepared ([`docs/EDGE.md`](docs/EDGE.md)).
+An Edge Add-ons listing is in review ([`docs/EDGE.md`](docs/EDGE.md)).
 
 To try a build that isn't in the store yet (store updates wait for Google's review):
 
