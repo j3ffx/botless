@@ -42,8 +42,7 @@ function sample(x, y, inset) {
   return edge > -0.012 ? EDGE : TILE; // faint outline, so the dark tile still shows on dark backgrounds
 }
 
-mkdirSync('src/static/icons', { recursive: true });
-for (const [size, inset] of [[16, 0.02], [32, 0.02], [48, 0.02], [128, 16 / 128]]) {
+function render(size, inset, path) {
   const px = Buffer.alloc(size * size * 4);
   const ss = 4;
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
@@ -55,6 +54,19 @@ for (const [size, inset] of [[16, 0.02], [32, 0.02], [48, 0.02], [128, 16 / 128]
     const o = (y * size + x) * 4;
     if (a) { px[o] = r / a; px[o + 1] = g / a; px[o + 2] = b / a; px[o + 3] = (255 * a) / (ss * ss); }
   }
-  writeFileSync(`src/static/icons/icon-${size}.png`, png(size, px));
+  writeFileSync(path, png(size, px));
 }
-console.log('icons written');
+
+if (process.argv[2] === 'store') {
+  // The Edge Add-ons logo (1:1, 300×300 recommended), for store/render.mjs. Same artwork proportions as the
+  // Chrome store icon, drawn at full size instead of upscaled from 128 px.
+  mkdirSync('store/out', { recursive: true });
+  render(300, 16 / 128, 'store/out/store-logo-300.png');
+  console.log('store logo written');
+} else {
+  mkdirSync('src/static/icons', { recursive: true });
+  for (const [size, inset] of [[16, 0.02], [32, 0.02], [48, 0.02], [128, 16 / 128]]) {
+    render(size, inset, `src/static/icons/icon-${size}.png`);
+  }
+  console.log('icons written');
+}

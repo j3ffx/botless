@@ -1,5 +1,5 @@
-// Renders every Chrome Web Store image into store/out/ (see store/README.md):
-// 5 screenshots (1280×800), the promo tiles, the YouTube thumbnail and the store icon.
+// Renders every store image into store/out/ (see store/README.md):
+// 5 screenshots (1280×800), the promo tiles, the YouTube thumbnail, the Chrome store icon and the Edge logo.
 //   CHROME_PATH=… node store/render.mjs
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync } from 'node:fs';
@@ -8,7 +8,7 @@ import puppeteer from 'puppeteer-core';
 import { CAPTURES, chromePath, need, OUT, ROOT, serve } from './lib.mjs';
 
 need('store/captures/watch.png', 'store/captures/search-badge.png', 'store/captures/search-fade.png');
-const run = (script) => execFileSync(process.execPath, [script], { cwd: ROOT, stdio: 'inherit' });
+const run = (script, ...args) => execFileSync(process.execPath, [script, ...args], { cwd: ROOT, stdio: 'inherit' });
 run('scripts/build.mjs'); // the previews use the built popup and Settings pages
 run('scripts/previews.mjs'); // → dist-test/popup.html, options.html (fake data, made-up channel)
 
@@ -27,6 +27,7 @@ const JOBS = [
 mkdirSync(OUT, { recursive: true });
 copyFileSync(join(CAPTURES, 'watch.png'), join(OUT, 'screenshot-1-watch.png')); // already 1280×800, as captured
 copyFileSync(join(ROOT, 'src/static/icons/icon-128.png'), join(OUT, 'store-icon-128.png'));
+run('scripts/make-icons.mjs', 'store'); // → store-logo-300.png, the Edge Add-ons logo
 
 const server = await serve();
 const browser = await puppeteer.launch({ executablePath: chromePath(), headless: true });
