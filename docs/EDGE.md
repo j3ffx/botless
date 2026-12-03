@@ -58,13 +58,23 @@ If the test video loses its label, pick another from [`TESTING.md`](TESTING.md).
 
 ## Updates
 
-Each release goes to both stores. Edge updates are manual: in Partner Center, **Update**, upload the same
-release zip, paste the certification notes, then **Publish**. Edge only accepts a version higher than the one
-it has, and it can't replace a submission still in review.
+Each release goes to both stores. After the Chrome Web Store workflow, run **Actions → Edge Add-ons → Run
+workflow** (`publish`, the same version): it uploads that GitHub release's zip and submits it with the
+certification notes above (`.github/workflows/edge.yml` runs `scripts/edge.mjs`). `status` shows the
+published version and checks the API credentials. Edge has no endpoint for the review state: a submission
+that's still in review only shows when the next `publish` is refused (`InProgressSubmission`).
 
-The **Edge Add-ons publish API** could automate this like `store.yml`, but its credentials are an API key and
-a client ID stored as GitHub secrets: unlike the keyless Chrome workflow, a key to leak and to renew. Not worth
-it while releases are rare.
+Edge has no keyless sign-in like Chrome's, so the workflow uses credentials from **Partner Center → Microsoft
+Edge → Publish API**, stored in the repository:
+
+- secrets `EDGE_CLIENT_ID` and `EDGE_API_KEY`, set by the owner with `gh secret set` (never pasted anywhere
+  else), and given only to the step that needs them;
+- variables `EDGE_PRODUCT_ID` (in the Partner Center URL) and `EDGE_KEY_EXPIRES` (the key's expiry date shown
+  on that page, `YYYY-MM-DD`): `status` counts the days left.
+
+When the key expires or leaks, create new credentials on that page, which replaces the old ones, then set
+both secrets and `EDGE_KEY_EXPIRES` again. By hand, the same update is Partner Center → **Update**, upload the
+zip, paste the notes, **Publish**.
 
 The welcome page's **Rate Botless** link stays on the Chrome Web Store: the page is static HTML without a
 script, so it can't tell the browsers apart.
