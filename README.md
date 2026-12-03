@@ -230,6 +230,7 @@ npm run typecheck
 npm run verify      # typecheck + tests + build + dist/ check: run before every commit
 npm run smoke       # loads dist/ in Chrome for Testing, offline (needs CHROME_PATH)
 npm run live-test   # same, on real YouTube, signed out (manual only, never in CI)
+npm run survey      # measures how common YouTube's AI label is, on real YouTube (manual only; docs/SURVEY.md)
 npm run package     # dist/ -> botless-<version>.zip (store upload)
 npm run icons       # regenerate PNG icons
 ```

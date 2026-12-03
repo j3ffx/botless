@@ -6,6 +6,8 @@ MV3 Chrome extension (TypeScript 7, esbuild, vitest; no framework). Read first:
 - `docs/YOUTUBE-DOM.md` covers every YouTube selector and data path, verified live, with dates.
 - `docs/TESTING.md` is the manual test plan, with real test video IDs.
 - `docs/ROADMAP.md` lists decisions already made (with reasons), removed features, and open items.
+- `docs/SURVEY.md` holds the measurements behind those decisions: how common YouTube's AI label is, and how
+  consistently channels carry it. Rerun it (`npm run survey`) before changing a detection rule.
 
 ## Commands
 
@@ -16,6 +18,7 @@ npm test             # vitest: unit tests + tests/invariants.test.ts (the invari
 npm run verify       # all of the above + check:dist (what's shipped: files, no eval/source maps, size budget)
 npm run smoke        # dist/ in real Chrome, offline (needs CHROME_PATH, see below)
 npm run live-test -- --release X.Y.Z   # a release zip on REAL YouTube (manual only, ~3 min; see below)
+npm run survey       # how common YouTube's AI label is, on REAL YouTube (manual only, ~16 min; docs/SURVEY.md)
 ```
 
 Run `npm run verify` before every commit. `npm install` also points git at `.githooks/`, whose
