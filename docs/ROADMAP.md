@@ -31,6 +31,7 @@ Updates go through `CLAUDE.md` → CI and releases.
 | 2026-10-01 | The project site loads **nothing from other sites**; the demo video only loads when clicked, from `youtube-nocookie.com`. | Same privacy stance as the extension. |
 | 2026-10-05 | A **welcome page** opens once, on first install. Static HTML, no script. | Verdicts need a few watched videos, so a new user saw nothing happen and could think Botless was broken. Google also ranks listings partly on onboarding. |
 | 2026-10-05 | Store uploads run from a **workflow with no stored key** (`store.yml`: GitHub's OIDC token for a short-lived Google token). | Nothing to leak, and Google only accepts tokens from that workflow on `main`. |
+| 2026-12-03 | Botless also goes on **Edge Add-ons**, with the same zip. Edge updates are uploaded by hand for now: no publish-API key stored. | Edge users are the closest audience to the current one (Windows), at no code cost: the smoke test passes in Edge, checked weekly. The Edge API needs a stored key, unlike the keyless Chrome workflow. Steps in `docs/EDGE.md`. |
 
 ## Open items
 
@@ -57,7 +58,7 @@ Ranked by how they were assessed:
    optional.
 3. **Shared data / community votes** (phase 2). This is the real fix for the cold start, but it needs a
    server, a privacy notice and consent.
-4. **Other browsers.** Edge, Brave and Opera can use the same build. Firefox needs a small port. The
+4. **Other browsers.** Edge, Brave and Opera can use the same build (Edge Add-ons listing: `docs/EDGE.md`). Firefox needs a small port. The
    mobile web (`m.youtube.com`, `ytm-*` markup) needs new selectors.
 5. **YouTube app.** It can't be modified by an extension. The only realistic route is a share-sheet
    companion app ("Share → Botless" shows the channel verdict), and that needs phase-2 shared data first.

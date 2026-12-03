@@ -1,7 +1,7 @@
 # Store images and promo video
 
-Everything the Chrome Web Store listing and the YouTube demo use is generated here, with code. Paste-ready
-listing texts are in [`docs/STORE.md`](../docs/STORE.md).
+Everything the Chrome Web Store and Edge Add-ons listings and the YouTube demo use is generated here, with code. Paste-ready
+listing texts are in [`docs/STORE.md`](../docs/STORE.md) and [`docs/EDGE.md`](../docs/EDGE.md).
 
 All three steps need `CHROME_PATH` (Chrome for Testing, see CLAUDE.md) and `npm install`.
 
@@ -35,7 +35,8 @@ node store/render.mjs
 ```
 
 Writes `store/out/`: `screenshot-1…5` (1280×800), `promo-small-440x280.png`, `promo-marquee-1400x560.png`,
-`youtube-thumbnail.png` (1280×720) and `store-icon-128.png`. Captions live in `render.mjs` and the pages in
+`youtube-thumbnail.png` (1280×720), `store-icon-128.png` (Chrome) and `store-logo-300.png` (Edge, also
+`node scripts/make-icons.mjs store` on its own). Captions live in `render.mjs` and the pages in
 `store/pages/`.
 
 ## 3. Record the video (`video.mjs`)
