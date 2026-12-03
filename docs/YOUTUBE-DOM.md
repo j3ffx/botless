@@ -183,26 +183,49 @@ call.
 If phase 2 adds a backend, the server could call it in batch (`videos.list?part=status&id=…`, up to 50
 IDs per call) to pre-compute channel ratios without the user watching anything.
 
-## 5. Endpoints used by background checks (opt-in)
+## 5. The request used by background checks (opt-in)
 
-Verified 2026-09-28 from a youtube.com page, with `credentials: "omit"` (no cookies):
+Verified 2026-12-03 from a youtube.com page and from outside a browser, with `credentials: "omit"` (no cookies).
+Background checks send one kind of request:
 
-| Request | Returns | Size / time |
+```
+POST /youtubei/v1/next?prettyPrint=false&fields=<NEXT_FIELDS>
+{"context":{"client":{"clientName":"WEB","clientVersion":"2.20261202.00.00","hl":"en","gl":"US"}},
+ "videoId":"…", "playlistId":"UU…" (optional)}
+```
+
+| Part | Returns | Size |
 |---|---|---|
-| `POST /youtubei/v1/next?prettyPrint=false` with body `{"context":{"client":{"clientName":"WEB","clientVersion":"2.20260925.01.00","hl":"en","gl":"US"}},"videoId":"…"}` | Same data as a watch page: `contents.twoColumnWatchNextResults.results.results.contents[].videoSecondaryInfoRenderer.owner.videoOwnerRenderer` (channel ID + name) and the engagement panels with `howThisWasMadeSectionViewModel` | 330–560 KB of JSON (before compression), about 1 s. A full `/watch` page is 1.2–2 MB. |
-| `GET /feeds/videos.xml?channel_id=UC…` | Atom feed of the channel's 15 latest uploads (`<yt:videoId>`) | about 22 KB |
+| The whole answer, without `fields` | Same data as a watch page: `contents.twoColumnWatchNextResults.results.results.contents[].videoSecondaryInfoRenderer.owner.videoOwnerRenderer` (channel ID + name) and the engagement panels with `howThisWasMadeSectionViewModel` | 330–560 KB of JSON (before compression). A full `/watch` page is 1.2–2 MB. |
+| With `fields` (`NEXT_FIELDS` in `src/shared/check.ts`) | Only the owner, the description's header (`videoDescriptionHeaderRenderer`: channel name and `channelNavigationEndpoint.browseEndpoint.browseId`) and its `howThisWasMadeSectionViewModel` | about 2 KB, and answered in about 1 s instead of 2 (4 videos timed both ways) |
+| With `playlistId` set to the channel's uploads playlist | Also `contents.twoColumnWatchNextResults.playlist.playlist`: `playlistId`, `title` ("Uploads from X"), `currentIndex`, `totalVideos`, and `contents[].playlistPanelVideoRenderer.videoId` for up to about 100 uploads around the video (about 20 newer, the rest older), newest first | 6–8 KB with `fields` |
 
 Observations:
 
-- The channel feed is unreliable. On 2026-10-01 it answered 404 for every channel tried (including ones that
-  had answered 200 an hour earlier) and once 500; it was back by 2026-11-02. A failed feed therefore only skips
-  that channel's confirmation; only 429 and 403 pause the checks.
+- **`fields`** is the partial-response parameter every Google API accepts (`a(b,c(d))` syntax); the
+  `X-Goog-FieldMask` header does the same. YouTube's own player doesn't send it and nothing documents it for
+  this endpoint, so a refusal is handled: a malformed list answers **400**, and the checker then goes back to
+  whole answers for that tab. Whatever doesn't match comes back as empty objects (`{}`), so the parsers must
+  not assume positions in arrays.
+- **Uploads playlist.** Every channel has one: its ID is the channel's with `UU` in place of `UC`, and it lists
+  videos and Shorts together. Asking for a video together with it returns the usual answer plus the uploads
+  around that video, so a first label is confirmed with one more request instead of two. YouTube returns the
+  panel of **whichever playlist was asked for**, even when the video isn't in it (verified with another
+  channel's playlist): `parseNextResponse` only keeps it when `playlistId` is the uploads playlist of the
+  answer's own owner. An unknown playlist ID is ignored (the answer comes back without a panel).
 - Unlabeled videos still include `structuredDescriptionContentRenderer`. Its absence therefore means "format
   changed", not "no label", and in that case nothing is recorded.
 - The client version must look current. The bridge copies the page's `ytcfg INNERTUBE_CLIENT_VERSION` into
   `html[data-botless-client]`, and `check.ts` holds a fallback.
 - Real-world example: We R Cinephiles' newest Short (`TCp_fT90F5s`) has **no** label, although several of
   its other videos do. That's why one label alone never makes a channel "Probably AI".
+- **Not used any more:** `GET /feeds/videos.xml?channel_id=UC…` (the channel's Atom feed, 15 latest uploads,
+  about 22 KB) confirmed first labels until 2026-12-03. It was unreliable: on 2026-10-01 it answered 404 for
+  every channel tried and once 500.
+- Other endpoints looked at on 2026-12-03, none better: `/youtubei/v1/player` (6 KB) has no label;
+  `/youtubei/v1/reel/reel_item_watch` has it but is 90–300 KB; `reel/reel_watch_sequence` (the Shorts feed)
+  preloads the full data of the next Short only; tiles in search, the sidebar and Shorts shelves still carry no
+  label (their only badges are "New", products, duration). No endpoint answers for several videos at once.
 
 ## 6. "Don't recommend channel" (not used)
 

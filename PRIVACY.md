@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Botless for YouTube** · effective 30 September 2026
+**Botless for YouTube** · effective 3 December 2026
 
 Botless is a browser extension that labels YouTube channels as *Probably AI*, *Probably Human* or
 *Inconclusive*. This policy explains what it handles, where that data stays, and when anything leaves your
@@ -45,8 +45,9 @@ automatically on every change to the code.
 
 **Active mode on:** to judge channels before you watch them, Botless asks YouTube about videos whose
 thumbnails are on your screen. It sends the **video ID** (and YouTube's app version number) to YouTube's
-own `www.youtube.com/youtubei/v1/next` endpoint, and sometimes a **channel ID** to the channel's public feed
-at `www.youtube.com/feeds/videos.xml`. These requests:
+own `www.youtube.com/youtubei/v1/next` endpoint, usually with the ID of the **channel's public "Uploads"
+playlist**, to learn which other videos that channel has posted. (Versions up to 0.2.0 sent the channel ID to
+the channel's public feed at `www.youtube.com/feeds/videos.xml` for that.) These requests:
 
 - go to `www.youtube.com` only, and never follow a redirect to another address;
 - are sent **without your cookies**, so they aren't linked to your YouTube or Google account and don't

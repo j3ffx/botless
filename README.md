@@ -86,29 +86,30 @@ Botless looks up YouTube's AI label for videos whose thumbnails are on your scre
 anything:
 
 1. It checks the video on the tile, using YouTube's own `/youtubei/v1/next` endpoint (the same data a
-   watch page loads). This also works for **Shorts tiles**, which don't show their channel: the response
-   reveals it, and Botless remembers which channel the Short belongs to.
-2. If that video carries the label, it reads the channel's public feed (`/feeds/videos.xml`, about
-   22 KB) and checks one more recent video. Two of two labeled gives **Probably AI**. One label alone
-   only gives Inconclusive.
+   watch page loads), and asks only for the few fields it reads: 2–8 KB come back instead of half a megabyte,
+   in about half the time.
+   This also works for **Shorts tiles**, which don't show their channel: the response reveals it, and Botless
+   remembers which channel the Short belongs to.
+2. If that video carries the label, it checks one more of the channel's uploads. Two of two labeled gives
+   **Probably AI**. One label alone only gives Inconclusive. The list of uploads comes with the first answer,
+   so this takes two requests in all (three for a Shorts tile, whose channel isn't known beforehand).
 
-Results count exactly like videos you watched. The limits:
+Tiles are checked in reading order: of those on screen, the first one first. Results count exactly like
+videos you watched. The limits:
 
 - **youtube.com only, with no cookies** (`credentials: "omit"`). The requests aren't tied to your account,
   so they can't affect your watch history or recommendations.
 - **Slow on purpose:** one request at a time, at least 3 seconds apart across all tabs. The spacing is
   fixed, because request rate is what bot detection reacts to. The daily total is a setting: 150 by
-  default (roughly 50–150 channels), adjustable from 10 to 1000 in Settings. That default is a cautious
-  guess, since YouTube publishes no limit. If YouTube answers 429/403/5xx, checks pause for 15 minutes. The
-  channel feed is the exception: it's often down (404 or 5xx), so a failed feed only skips that
-  confirmation, and only 429/403 from it pause the checks.
+  default (roughly 75–150 channels), adjustable from 10 to 1000 in Settings. That default is a cautious
+  guess, since YouTube publishes no limit. If YouTube answers 429/403/5xx, checks pause for 15 minutes.
 - Only on-screen tiles, only channels with no data yet (or Shorts whose channel is unknown), never channels
   you marked, and never in background tabs.
 
 Code: [`src/content/checker.ts`](src/content/checker.ts) (scheduling),
 [`src/shared/check.ts`](src/shared/check.ts) (parsing, pure), and `checkPermit` in the service worker
-(the global rate limit). The endpoints are documented in
-[`docs/YOUTUBE-DOM.md`](docs/YOUTUBE-DOM.md#5-endpoints-used-by-background-checks-opt-in).
+(the global rate limit). The request is documented in
+[`docs/YOUTUBE-DOM.md`](docs/YOUTUBE-DOM.md#5-the-request-used-by-background-checks-opt-in).
 
 ## Features
 

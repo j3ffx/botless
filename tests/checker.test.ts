@@ -1,15 +1,17 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createChecker } from '../src/content/checker';
+import { NEXT_FIELDS } from '../src/shared/check';
 import type { SwRequest } from '../src/shared/messages';
 import type { ChannelRecord, Override } from '../src/shared/types';
 import { addObservation } from '../src/shared/verdict';
 import { MADE_WITH_AI_SECTION, watchResponse } from './fixtures';
 
 const CID = 'UCZy_1WNgqZXMqrYeKoX-n1A';
+const UPLOADS_OF_CID = 'UUZy_1WNgqZXMqrYeKoX-n1A';
 
-/** A /youtubei/v1/next response owned by `channelId`, labeled or not. */
-const nextJson = (channelId: string, labeled: boolean) => ({
+/** A /youtubei/v1/next response owned by `channelId`, labeled or not, with the uploads panel if one was asked for. */
+const nextJson = (channelId: string, labeled: boolean, playlist?: { playlistId: string; ids: string[] }) => ({
   ...watchResponse(...(labeled ? [MADE_WITH_AI_SECTION] : [])),
   contents: {
     twoColumnWatchNextResults: {
@@ -29,20 +31,24 @@ const nextJson = (channelId: string, labeled: boolean) => ({
           ],
         },
       },
+      ...(playlist && {
+        playlist: { playlist: { playlistId: playlist.playlistId, contents: playlist.ids.map((videoId) => ({ playlistPanelVideoRenderer: { videoId } })) } },
+      }),
     },
   },
 });
 
-const feedXml = (...ids: string[]) => `<feed>${ids.map((id) => `<entry><yt:videoId>${id}</yt:videoId></entry>`).join('')}</feed>`;
-
 /** Fake service worker + YouTube. `labels` says which video IDs carry the AI label. */
 function setup(opts: {
   labels: Record<string, boolean>;
-  feed?: string[];
+  /** The channel's uploads, newest first. YouTube only sends them when its uploads playlist is asked for. */
+  uploads?: string[];
+  /** What Botless already knows when the tab opens (an earlier session, or videos the user watched). */
+  known?: Record<string, 0 | 1>;
   permit?: () => object;
   status?: number;
-  /** HTTP status of the channel feed (YouTube's RSS feeds fail with 404 or 5xx now and then). */
-  feedStatus?: number;
+  /** YouTube answers 400 to any request that lists the fields it wants. */
+  refusesFields?: boolean;
   throws?: boolean;
   /** The page is left mid-request (reload, full navigation): the browser aborts the fetch. */
   leaves?: boolean;
@@ -57,25 +63,26 @@ function setup(opts: {
 }) {
   const records: Record<string, ChannelRecord> = {};
   const sent: SwRequest[] = [];
+  /** Checked video IDs, in order; "+uploads" when the request also asked for the channel's uploads. */
   const fetched: string[] = [];
+  const urls: string[] = [];
 
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       expect(init?.credentials).toBe('omit'); // never with the user's cookies
       expect(init?.redirect).toBe('error'); // never follow YouTube to another host
+      expect(new URL(url).pathname).toBe('/youtubei/v1/next'); // the only endpoint checks use
       if (opts.leaves) dispatchEvent(new Event('pagehide'));
       if (opts.leavesLate) setTimeout(() => dispatchEvent(new Event('pagehide')), 150);
       if (opts.throws || opts.leaves || opts.leavesLate) throw new TypeError('Failed to fetch');
-      if (url.includes('/feeds/videos.xml')) {
-        fetched.push('feed');
-        if (opts.feedStatus) return new Response('', { status: opts.feedStatus });
-        return new Response(feedXml(...(opts.feed ?? [])), { status: 200 });
-      }
-      const { videoId } = JSON.parse(String(init?.body));
-      fetched.push(videoId);
+      const { videoId, playlistId } = JSON.parse(String(init?.body));
+      urls.push(url);
+      if (opts.refusesFields && url.includes('fields=')) return new Response('{"error":{"code":400}}', { status: 400 });
+      fetched.push(playlistId ? `${videoId}+uploads` : videoId);
       if (opts.status) return new Response('', { status: opts.status });
-      return new Response(JSON.stringify(nextJson(CID, !!opts.labels[videoId])), { status: 200 });
+      const playlist = playlistId === UPLOADS_OF_CID && opts.uploads ? { playlistId, ids: opts.uploads } : undefined;
+      return new Response(JSON.stringify(nextJson(CID, !!opts.labels[videoId], playlist)), { status: 200 });
     }),
   );
 
@@ -93,14 +100,18 @@ function setup(opts: {
 
   /** What the content script's cache holds (lags behind `records` with `lagMs`). */
   const seen: Record<string, ChannelRecord> = {};
+  if (opts.known) seen[CID] = records[CID] = { id: CID, videos: { ...opts.known }, firstSeen: 1, lastSeen: 1 };
   const checker = createChecker({
     send,
     record: (cid) => seen[cid],
     override: (cid) => opts.overrides?.[cid],
     active: () => true,
   });
-  return { checker, records, sent, fetched };
+  return { checker, records, sent, fetched, urls };
 }
+
+/** Lets a finished chain of checks settle, so a stray request can't land in the next test's fake YouTube. */
+const settle = () => new Promise((r) => setTimeout(r, 60));
 
 async function until(cond: () => boolean, ms = 2000): Promise<void> {
   const start = Date.now();
@@ -116,35 +127,82 @@ afterEach(() => {
 });
 
 describe('background checker', () => {
-  it('checks the tile video, then confirms a label with one more video from the channel feed', async () => {
+  it("checks the tile video, then confirms a label with the channel's newest other upload: two requests", async () => {
     const { checker, records, fetched } = setup({
       labels: { ZneqyXsgpO4: true, TCp_fT90F5s: true },
-      feed: ['ZneqyXsgpO4', 'TCp_fT90F5s', 'D1hIn4SA-q4'],
+      uploads: ['ZneqyXsgpO4', 'TCp_fT90F5s', 'D1hIn4SA-q4'],
     });
     checker.offer('ZneqyXsgpO4', CID);
     await until(() => Object.keys(records[CID]?.videos ?? {}).length === 2);
-    expect(fetched).toEqual(['ZneqyXsgpO4', 'feed', 'TCp_fT90F5s']); // skips the already-checked feed entry
+    await settle();
+    // The uploads came with the first answer; the already-checked one is skipped, and nothing else is asked.
+    expect(fetched).toEqual(['ZneqyXsgpO4+uploads', 'TCp_fT90F5s']);
     expect(records[CID]!.videos).toEqual({ ZneqyXsgpO4: 1, TCp_fT90F5s: 1 }); // 2 of 2 -> "Probably AI" by scoring
   });
 
   it("still confirms a label when the page's copy of the record catches up after the reply", async () => {
     const { checker, records, fetched } = setup({
       labels: { ZneqyXsgpO4: true, TCp_fT90F5s: true },
-      feed: ['TCp_fT90F5s'],
+      uploads: ['TCp_fT90F5s'],
       lagMs: 30,
     });
     checker.offer('ZneqyXsgpO4', CID);
     await until(() => Object.keys(records[CID]?.videos ?? {}).length === 2);
-    expect(fetched).toEqual(['ZneqyXsgpO4', 'feed', 'TCp_fT90F5s']); // before the fix: the confirmation was dropped
+    expect(fetched).toEqual(['ZneqyXsgpO4+uploads', 'TCp_fT90F5s']); // before the fix: the confirmation was dropped
   });
 
-  it('checks a Short whose tile has no channel, learning its channel and label', async () => {
-    const { checker, records, sent, fetched } = setup({ labels: { ZneqyXsgpO4: true }, feed: [] });
+  it('checks a Short whose tile has no channel, learning its channel and label, then confirms it', async () => {
+    const { checker, records, sent, fetched } = setup({
+      labels: { ZneqyXsgpO4: true, TCp_fT90F5s: true },
+      uploads: ['TCp_fT90F5s', 'ZneqyXsgpO4'],
+    });
     checker.offer('ZneqyXsgpO4', null);
-    // Labeled -> it then reads the channel feed to confirm (empty here). Wait for that so it can't leak into other tests.
-    await until(() => fetched.includes('feed'));
-    expect(records[CID]!.videos).toEqual({ ZneqyXsgpO4: 1 }); // attributed to the channel from the response
+    await until(() => Object.keys(records[CID]?.videos ?? {}).length === 2);
+    await settle();
+    // The channel was unknown at first, so its uploads take one more request: asked around the labeled video.
+    expect(fetched).toEqual(['ZneqyXsgpO4', 'ZneqyXsgpO4+uploads', 'TCp_fT90F5s']);
+    expect(records[CID]!.videos).toEqual({ ZneqyXsgpO4: 1, TCp_fT90F5s: 1 }); // attributed to the channel from the response
     expect(sent).toContainEqual({ type: 'learnVideos', pairs: [['ZneqyXsgpO4', CID]] }); // the tile can now be judged
+    expect(sent.filter((m) => m.type === 'learnVideos')).toHaveLength(1); // only the tile's own video
+  });
+
+  it('confirms with another video of the channel that is on screen anyway, without asking for its uploads', async () => {
+    const { checker, records, fetched } = setup({ labels: { ZneqyXsgpO4: true, TCp_fT90F5s: false } });
+    checker.offer('TCp_fT90F5s', CID); // a tile that names its channel…
+    checker.offer('ZneqyXsgpO4', null); // …and a Short of the same channel, checked first (newest offer)
+    await until(() => Object.keys(records[CID]?.videos ?? {}).length === 2);
+    await settle();
+    expect(fetched).toEqual(['ZneqyXsgpO4', 'TCp_fT90F5s+uploads']);
+    expect(records[CID]!.videos).toEqual({ ZneqyXsgpO4: 1, TCp_fT90F5s: 0 }); // 1 of 2: stays Inconclusive
+  });
+
+  it('confirms a label left by an earlier session with the tile on screen', async () => {
+    const { checker, records, fetched } = setup({ labels: { TCp_fT90F5s: true }, known: { ZneqyXsgpO4: 1 } });
+    checker.offer('TCp_fT90F5s', CID);
+    await until(() => Object.keys(records[CID]?.videos ?? {}).length === 2);
+    await settle();
+    expect(fetched).toEqual(['TCp_fT90F5s+uploads']);
+  });
+
+  it('asks for the uploads around the labeled video when the tile on screen is that very video', async () => {
+    const { checker, records, fetched } = setup({
+      labels: { ZneqyXsgpO4: true, 'D1hIn4SA-q4': true },
+      uploads: ['ZneqyXsgpO4', 'D1hIn4SA-q4'],
+      known: { ZneqyXsgpO4: 1 },
+    });
+    checker.offer('ZneqyXsgpO4', CID);
+    await until(() => Object.keys(records[CID]?.videos ?? {}).length === 2);
+    await settle();
+    expect(fetched).toEqual(['ZneqyXsgpO4+uploads', 'D1hIn4SA-q4']);
+  });
+
+  it("leaves the channel Inconclusive, without asking twice, when YouTube sends no uploads for it", async () => {
+    const { checker, records, fetched } = setup({ labels: { ZneqyXsgpO4: true } }); // no uploads playlist comes back
+    checker.offer('ZneqyXsgpO4', CID);
+    await until(() => !!records[CID]);
+    await settle();
+    expect(fetched).toEqual(['ZneqyXsgpO4+uploads']);
+    expect(records[CID]!.videos).toEqual({ ZneqyXsgpO4: 1 });
   });
 
   it('stops after one unlabeled video (no confirmation needed)', async () => {
@@ -152,7 +210,7 @@ describe('background checker', () => {
     checker.offer('JsBZOcqZerk', CID);
     await until(() => !!records[CID]);
     await new Promise((r) => setTimeout(r, 50));
-    expect(fetched).toEqual(['JsBZOcqZerk']);
+    expect(fetched).toEqual(['JsBZOcqZerk+uploads']);
     expect(records[CID]!.videos).toEqual({ JsBZOcqZerk: 0 });
   });
 
@@ -218,23 +276,25 @@ describe('background checker', () => {
     expect(sent.map((m) => m.type)).toEqual(['checkPermit']); // before the fix: checkFailed, sent before pagehide
   });
 
-  it("doesn't pause everyone when a channel feed is down, only skips that confirmation", async () => {
-    for (const feedStatus of [404, 500, 503]) {
-      const { checker, fetched, sent } = setup({ labels: { ZneqyXsgpO4: true }, feedStatus });
-      checker.offer('ZneqyXsgpO4', CID);
-      await until(() => fetched.includes('feed'));
-      await new Promise((r) => setTimeout(r, 50));
-      expect(sent.filter((m) => m.type === 'checkFailed')).toEqual([]); // before the fix: a 15-minute pause for 5xx
-    }
+  it('asks YouTube for only the fields it reads', async () => {
+    const { checker, records, urls } = setup({ labels: {} });
+    checker.offer('JsBZOcqZerk', CID);
+    await until(() => !!records[CID]);
+    const fields = new URL(urls[0]!).searchParams.get('fields');
+    expect(fields).toBe(NEXT_FIELDS);
+    expect(fields).toContain('howThisWasMadeSectionViewModel');
   });
 
-  it('still pauses everyone when the feed says YouTube is pushing back', async () => {
-    for (const feedStatus of [429, 403]) {
-      const { checker, sent } = setup({ labels: { ZneqyXsgpO4: true }, feedStatus });
-      checker.offer('ZneqyXsgpO4', CID);
-      await until(() => sent.some((m) => m.type === 'checkFailed'));
-      expect(sent.find((m) => m.type === 'checkFailed')).toEqual({ type: 'checkFailed', status: feedStatus });
-    }
+  it('goes back to whole answers, with a new slot, if YouTube refuses the field list', async () => {
+    const { checker, records, urls, sent, fetched } = setup({ labels: { ZneqyXsgpO4: true }, refusesFields: true });
+    checker.offer('ZneqyXsgpO4', CID);
+    await until(() => !!records[CID]);
+    await settle();
+    expect(urls.map((u) => u.includes('fields='))).toEqual([true, false]);
+    expect(fetched).toEqual(['ZneqyXsgpO4+uploads']); // the retry still asks for the uploads
+    expect(sent.filter((m) => m.type === 'checkPermit').length).toBeGreaterThanOrEqual(2); // the retry waited its turn
+    expect(sent.filter((m) => m.type === 'checkFailed')).toEqual([]); // a refused field list is not push-back
+    expect(records[CID]!.videos).toEqual({ ZneqyXsgpO4: 1 });
   });
 
   it('handles the newest offer first and never re-checks a video in the same tab', async () => {
@@ -243,9 +303,9 @@ describe('background checker', () => {
     checker.offer('aaaaaaaaaaa', OTHER);
     checker.offer('bbbbbbbbbbb', CID);
     await until(() => fetched.length >= 1);
-    expect(fetched[0]).toBe('bbbbbbbbbbb');
+    expect(fetched[0]).toBe('bbbbbbbbbbb+uploads');
     checker.offer('bbbbbbbbbbb', CID);
     await new Promise((r) => setTimeout(r, 50));
-    expect(fetched.filter((v) => v === 'bbbbbbbbbbb')).toHaveLength(1);
+    expect(fetched.filter((v) => v.startsWith('bbbbbbbbbbb'))).toHaveLength(1);
   });
 });

@@ -3,7 +3,7 @@
  * tiles are on screen, so verdicts appear before the user watches anything. Pure parsing lives in
  * src/shared/check.ts; this file only schedules and fetches.
  *
- * - One request at a time per tab, newest on-screen tiles first.
+ * - One request at a time per tab, newest offer first.
  * - Every request first asks the service worker for a slot: it spaces requests across ALL tabs and
  *   enforces the daily cap and back-off.
  * - Requests go to www.youtube.com only, with `credentials: "omit"` (no cookies → not tied to the account,
@@ -12,14 +12,17 @@
  * - Any failure (HTTP error, redirect, network error, unreadable answer) is reported so the service worker
  *   pauses checks for every tab.
  * - Results are recorded exactly like a watched video (`observe`), so the normal scoring applies.
+ * - A first label is confirmed with one more of the channel's videos. Its uploads come back with the first
+ *   answer when the tile names its channel (2 requests in all); a tile that doesn't (a Short) costs one more.
  */
 import {
   checkNeed,
   FALLBACK_CLIENT_VERSION,
+  NEXT_FIELDS,
   nextRequestBody,
-  parseChannelFeed,
   parseNextResponse,
   pickConfirmVideo,
+  uploadsPlaylistId,
   type CheckResult,
 } from '../shared/check';
 import type { ChannelSummary, CheckPermit, SwRequest } from '../shared/messages';
@@ -36,21 +39,25 @@ export interface CheckerDeps {
 }
 
 /**
- * 'video'   — check this specific video.
- * 'confirm' — the channel has exactly one (labeled) video: look up its feed and check one more.
+ * 'video'   — check this video. channelId null = a tile that doesn't say its channel (Shorts): the check reveals it.
+ * 'uploads' — the channel has exactly one (labeled) video and we don't know its other uploads: ask again for that
+ *             video, this time with the channel's uploads playlist, to learn which video can confirm the label.
  */
-/** channelId null = a tile that doesn't say its channel (Shorts): the check reveals it. */
-type Job = { kind: 'video'; videoId: string; channelId: string | null } | { kind: 'confirm'; channelId: string };
+type Job = { kind: 'video'; videoId: string; channelId: string | null } | { kind: 'uploads'; videoId: string; channelId: string };
 
 export function createChecker(deps: CheckerDeps) {
   /** Tiles on screen: videoId -> channelId (null if unknown), insertion order = offer order (newest last). */
   const pending = new Map<string, string | null>();
-  /** Videos picked from a channel feed to confirm a single label: videoId -> channelId. Served first. */
+  /** Videos picked to confirm a single label: videoId -> channelId. Served first. */
   const confirmVideos = new Map<string, string>();
+  /** Channels with a single label, waiting for a video to confirm it. */
   const confirms = new Set<string>();
-  /** Videos / channel feeds this tab already checked (or failed to): never retried in this tab. */
+  /** Videos this tab already checked (or failed to): never retried in this tab. */
   const tried = new Set<string>();
-  const confirmTried = new Set<string>();
+  /** Other uploads of channels with a label, newest first: where confirmation videos come from. */
+  const uploads = new Map<string, string[]>();
+  /** Channels whose uploads this tab already asked for, with any request: once per tab. */
+  const asked = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running = false;
   /**
@@ -93,6 +100,25 @@ export function createChecker(deps: CheckerDeps) {
     return mine && (!page || mine.lastSeen > page.lastSeen) ? mine : page;
   };
   const need = (channelId: string) => checkNeed(latest(channelId), deps.override(channelId));
+  const unseen = (videoId: string, channelId: string): boolean => !tried.has(videoId) && !(videoId in (latest(channelId)?.videos ?? {}));
+
+  /** How to confirm a channel's single label, cheapest first; null if nothing can (any more) in this tab. */
+  function confirmJob(channelId: string): Job | null {
+    const record = latest(channelId);
+    // 1. One of its uploads, known from an earlier answer.
+    const known = pickConfirmVideo((uploads.get(channelId) ?? []).filter((id) => !tried.has(id)), record);
+    if (known) return { kind: 'video', videoId: known, channelId };
+    // 2. Another of its videos that is on screen anyway.
+    for (const [videoId, cid] of pending) {
+      if (cid !== channelId || !unseen(videoId, channelId)) continue;
+      pending.delete(videoId);
+      return { kind: 'video', videoId, channelId };
+    }
+    // 3. Ask which uploads it has, around the video that carried the label.
+    const labeled = Object.keys(record?.videos ?? {})[0];
+    if (labeled && !asked.has(channelId)) return { kind: 'uploads', videoId: labeled, channelId };
+    return null;
+  }
 
   function takeNext(): Job | null {
     for (const [videoId, channelId] of confirmVideos) {
@@ -101,24 +127,28 @@ export function createChecker(deps: CheckerDeps) {
     }
     for (const channelId of confirms) {
       confirms.delete(channelId);
-      if (!confirmTried.has(channelId) && need(channelId) === 'confirm') return { kind: 'confirm', channelId };
+      const job = need(channelId) === 'confirm' ? confirmJob(channelId) : null;
+      if (job) return job;
     }
     for (const [videoId, channelId] of [...pending].reverse()) {
-      pending.delete(videoId);
+      if (!pending.delete(videoId)) continue; // already taken to confirm another tile's channel
       if (channelId === null) {
         if (!tried.has(videoId)) return { kind: 'video', videoId, channelId: null };
         continue;
       }
       const n = need(channelId);
       if (n === 'video' && !tried.has(videoId)) return { kind: 'video', videoId, channelId };
-      // e.g. a channel left at "1 labeled video" by an earlier session: confirm it now.
-      if (n === 'confirm' && !confirmTried.has(channelId)) return { kind: 'confirm', channelId };
+      if (n === 'confirm') {
+        // e.g. a channel left at "1 labeled video" by an earlier session. This tile may be the video to confirm it.
+        const job = unseen(videoId, channelId) ? ({ kind: 'video', videoId, channelId } as const) : confirmJob(channelId);
+        if (job) return job;
+      }
     }
     return null;
   }
 
   function requeue(job: Job): void {
-    if (job.kind === 'confirm') confirms.add(job.channelId);
+    if (job.kind === 'uploads') confirms.add(job.channelId);
     else if (job.channelId !== null && need(job.channelId) === 'confirm') confirmVideos.set(job.videoId, job.channelId);
     else pending.set(job.videoId, job.channelId);
   }
@@ -131,16 +161,28 @@ export function createChecker(deps: CheckerDeps) {
     return { ok: false, retryAfterMs: 60_000, reason: 'off' };
   }
 
-  async function fetchVideo(videoId: string): Promise<CheckResult | null> {
+  /**
+   * Ask only for the fields a check reads (NEXT_FIELDS). If YouTube ever refuses the list (400), this tab goes
+   * back to whole answers, which parse the same way.
+   */
+  let trimmed = true;
+
+  async function fetchVideo(videoId: string, playlistId?: string): Promise<CheckResult | 'retry' | null> {
     tried.add(videoId);
+    const fields = trimmed ? `&fields=${encodeURIComponent(NEXT_FIELDS)}` : '';
     try {
-      const res = await fetch('https://www.youtube.com/youtubei/v1/next?prettyPrint=false', {
+      const res = await fetch(`https://www.youtube.com/youtubei/v1/next?prettyPrint=false${fields}`, {
         method: 'POST',
         credentials: 'omit',
         redirect: 'error',
         headers: { 'content-type': 'application/json' },
-        body: nextRequestBody(videoId, clientVersion()),
+        body: nextRequestBody(videoId, clientVersion(), playlistId),
       });
+      if (res.status === 400 && trimmed) {
+        trimmed = false;
+        tried.delete(videoId);
+        return 'retry';
+      }
       if (!res.ok) {
         void deps.send({ type: 'checkFailed', status: res.status });
         return null;
@@ -153,6 +195,8 @@ export function createChecker(deps: CheckerDeps) {
   }
 
   async function saveResult(videoId: string, fallbackChannel: string | null, r: CheckResult): Promise<void> {
+    // Only a labeled video can lead to a confirmation, so only then are the channel's uploads worth keeping.
+    if (r.channelId && r.uploads.length && r.disclosure === 'ai') uploads.set(r.channelId, r.uploads);
     if (r.disclosure === null) return; // unknown response format: record nothing rather than a false "no label"
     const channelId = r.channelId ?? fallbackChannel; // the response's owner wins (it's authoritative)
     if (!channelId) return;
@@ -176,28 +220,14 @@ export function createChecker(deps: CheckerDeps) {
       requeue(job);
       return p.retryAfterMs;
     }
-    if (job.kind === 'video') {
-      const r = await fetchVideo(job.videoId);
-      if (r) await saveResult(job.videoId, job.channelId, r);
-      return 0;
-    }
-    // Confirm: the channel's feed tells us its latest videos; check the newest one we haven't seen.
-    confirmTried.add(job.channelId);
-    let feed: string[] = [];
-    try {
-      const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(job.channelId)}`, {
-        credentials: 'omit',
-        redirect: 'error',
-      });
-      if (res.ok) feed = parseChannelFeed(await res.text());
-      // YouTube's RSS feeds are often down (404 or 5xx for channels that exist): that only skips this
-      // confirmation. Rate limiting or blocking is still reported, so every tab pauses.
-      else if (res.status === 429 || res.status === 403) void deps.send({ type: 'checkFailed', status: res.status });
-    } catch {
-      networkFailed();
-    }
-    const videoId = pickConfirmVideo(feed, latest(job.channelId));
-    if (videoId && !tried.has(videoId)) confirmVideos.set(videoId, job.channelId); // checked next, with its own permit
+    // The channel's uploads ride along with the first request that names it; later ones don't ask again.
+    const channelId = job.channelId !== null && !asked.has(job.channelId) ? job.channelId : null;
+    if (channelId) asked.add(channelId);
+    const r = await fetchVideo(job.videoId, channelId ? uploadsPlaylistId(channelId) : undefined);
+    if (r === 'retry') {
+      if (channelId) asked.delete(channelId);
+      requeue(job); // with its own slot, like any other request
+    } else if (r) await saveResult(job.videoId, job.channelId, r);
     return 0;
   }
 

@@ -69,7 +69,11 @@ Search `We R Cinephiles` for a "Latest Shorts from X" shelf. Their Shorts tab is
 
 - The popup has exactly **two switches**: Botless, and Active mode.
 - With Active mode on, search `ai generated short film` and wait. The popup's "N of 150 checks today" rises by
-  about 1 every 3 s, and badges appear without opening videos. Channel-less Shorts get badged too.
+  about 1 every 3 s, and badges appear without opening videos, from the top of the screen down. Channel-less
+  Shorts get badged too.
+- DevTools → Network, filter `youtubei/v1/next`: Botless's checks are the ones with `fields=` in their URL.
+  Each answer is a few KB, and most requests carry a `playlistId` starting with `UU` (the channel's uploads).
+  A labeled channel turns *Probably AI* after two of them. Nothing goes to `feeds/videos.xml` any more.
 - `youtube.com/feed/history` shows none of the checked videos (requests are sent without cookies).
 - Turning Active mode off stops the counter.
 
