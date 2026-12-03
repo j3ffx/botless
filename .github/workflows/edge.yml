@@ -1,0 +1,44 @@
+# Uploads a GitHub release's zip to Edge Add-ons and submits it for review, or shows the listing status.
+# Manual only: run it with the same version as the Chrome Web Store workflow (CLAUDE.md → CI and releases).
+# Not keyless, unlike store.yml: Edge's API takes an API key and a client ID, kept as repository secrets and
+# given only to the step that needs them (docs/EDGE.md → Updates).
+name: Edge Add-ons
+run-name: ${{ inputs.action == 'publish' && format('Publish {0}', inputs.version) || 'Edge status' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'status, or publish (upload + submit for review)'
+        type: choice
+        options: [status, publish]
+        default: status
+      version:
+        description: 'Release to publish, e.g. 0.2.1 (publish only)'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  edge:
+    name: ${{ inputs.action == 'publish' && format('Publish {0}', inputs.version) || 'Status' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # Values reach the shell through env, never by pasting ${{ }} into the script (script injection).
+      - run: node scripts/edge.mjs "$ACTION" "$VERSION"
+        env:
+          ACTION: ${{ inputs.action }}
+          VERSION: ${{ inputs.action == 'publish' && inputs.version || '' }}
+          EDGE_PRODUCT_ID: ${{ vars.EDGE_PRODUCT_ID }}
+          EDGE_KEY_EXPIRES: ${{ vars.EDGE_KEY_EXPIRES }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
