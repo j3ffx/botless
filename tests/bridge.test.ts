@@ -43,6 +43,41 @@ describe('bridge: channel pages', () => {
   });
 });
 
+describe('bridge: search results', () => {
+  const OTHER = 'UCHnyfMqiRRG1u-2MsSQLbXA';
+  const short = (id: string) => `<ytm-shorts-lockup-view-model-v2><a href="/shorts/${id}">s</a></ytm-shorts-lockup-view-model-v2>`;
+  const shelf = (title: string, ...ids: string[]) => `<grid-shelf-view-model><h2>${title}</h2>${ids.map(short).join('')}</grid-shelf-view-model>`;
+  /** Like ytd-channel-renderer.data and a "Latest from X" ytd-shelf-renderer.data: one channel, named in a byline. */
+  const about = (id: string, name: string) => ({ longBylineText: { runs: [{ text: name, navigationEndpoint: { browseEndpoint: { browseId: id } } }] } });
+  const tile = (id: string) => document.querySelector<HTMLElement>(`[data-botless-vid="${id}"]`);
+
+  it("attributes a channel's Shorts shelf that follows its channel card or its shelf, and no mixed shelf", async () => {
+    // The layout seen on 2026-12-03: channel card, "Latest Shorts from X", a video, then mixed "Shorts" shelves.
+    document.body.innerHTML =
+      '<ytd-channel-renderer id="card"></ytd-channel-renderer>' +
+      shelf('Latest Shorts from We R Cinephiles', 'ccccccccccc') +
+      '<ytd-video-renderer></ytd-video-renderer>' +
+      shelf('Shorts', 'ddddddddddd') +
+      shelf('Shorts', 'eeeeeeeeeee') +
+      // The layout seen on 2026-09-28: the channel's own shelf first.
+      '<ytd-shelf-renderer id="latest"></ytd-shelf-renderer>' +
+      shelf('Latest Shorts from Veritasium', 'fffffffffff') +
+      // A channel that is called "Shorts", followed by a mixed shelf with that very title.
+      '<ytd-channel-renderer id="odd"></ytd-channel-renderer>' +
+      shelf('Shorts', 'ggggggggggg');
+    Object.assign(document.getElementById('card')!, { data: about(CID, 'We R Cinephiles') });
+    Object.assign(document.getElementById('latest')!, { data: about(OTHER, 'Veritasium') });
+    Object.assign(document.getElementById('odd')!, { data: about(OTHER, 'Shorts') });
+    navigate('https://www.youtube.com/results?search_query=We+R+Cinephiles', {});
+
+    await until(() => tile('ccccccccccc')?.dataset.botlessCid && tile('ggggggggggg'));
+    expect(tile('ccccccccccc')!.dataset.botlessCid).toBe(CID);
+    expect(tile('ccccccccccc')!.dataset.botlessInferred).toBe('1');
+    expect(tile('fffffffffff')!.dataset.botlessCid).toBe(OTHER);
+    for (const id of ['ddddddddddd', 'eeeeeeeeeee', 'ggggggggggg']) expect(tile(id)!.dataset.botlessCid, id).toBeUndefined();
+  });
+});
+
 describe('bridge: watch pages', () => {
   it("doesn't read a label from page data that belongs to another video", async () => {
     events.length = 0;

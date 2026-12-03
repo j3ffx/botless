@@ -134,9 +134,10 @@ Notes:
      not inherit the channel. Tiles attributed this way get `data-botless-inferred` and are badged but never
      saved to `vmap`.
   2. **In search, "Latest Shorts from X"** (a `grid-shelf-view-model`): its previous sibling is X's
-     `ytd-shelf-renderer` "Latest from X". We accept it only if that shelf mentions exactly one channel ID
-     and the Shorts shelf title contains that channel's name. Verified 2026-09-28. Generic "Shorts"
-     shelves (mixed channels) correctly get nothing.
+     `ytd-shelf-renderer` "Latest from X" (seen 2026-09-28) or, when the results have no such shelf, X's
+     channel card, a `ytd-channel-renderer` (seen 2026-12-03 for the same search). We accept it only if that
+     element's data mentions exactly one channel ID and the Shorts shelf title contains that channel's name
+     among other words. Generic "Shorts" shelves (mixed channels) correctly get nothing.
   3. **Video already seen elsewhere**: the video → channel pair is in the local map (`vmap`, 3000 entries
      max).
 

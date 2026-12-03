@@ -40,6 +40,8 @@ const TILE_SELECTOR = [
 const AD_SELECTOR = 'ytd-ad-slot-renderer, ytd-in-feed-ad-layout-renderer, ytd-promoted-video-renderer';
 const LINK_SELECTOR = 'a[href*="/watch?v="], a[href*="/shorts/"]';
 const SHORTS_TILE = /^YTM-SHORTS-LOCKUP|^YTD-REEL-ITEM/;
+/** What a "Latest Shorts from X" shelf directly follows in search results. */
+const SHORTS_SHELF_INTRO = /^YTD-(?:SHELF|CHANNEL)-RENDERER$/;
 
 type AnyEl = HTMLElement & { data?: unknown; __data?: { data?: unknown }; rawProps?: { data?: unknown } };
 
@@ -97,8 +99,8 @@ function stamp(el: AnyEl): boolean {
 /**
  * Shorts tiles carry no channel data (docs/YOUTUBE-DOM.md §2). Infer it only where the context is unambiguous:
  *  1. On a channel's own page, every Shorts tile belongs to that channel.
- *  2. In search, a "Latest Shorts from X" shelf directly follows X's "Latest from X" shelf; accept it when
- *     that shelf is about exactly one channel and the Shorts shelf's title contains the channel's name.
+ *  2. In search, a "Latest Shorts from X" shelf directly follows X's "Latest from X" shelf or X's channel card;
+ *     accept it when that element is about exactly one channel and the Shorts shelf's title names that channel.
  */
 // Channel-less Shorts tiles are retried on every scan, so never walk the same shelf data twice.
 // Keyed by the data object itself: when YouTube swaps a shelf's data, the old entry is simply unreachable.
@@ -122,11 +124,15 @@ function contextChannelId(el: Element): string | null {
   }
   const shelf = el.closest('grid-shelf-view-model');
   const prev = shelf?.previousElementSibling as AnyEl | null | undefined;
-  if (!shelf || prev?.tagName !== 'YTD-SHELF-RENDERER') return null;
+  // X's "Latest from X" shelf or, when X has none, X's channel card (verified 2026-12-03): both name one channel.
+  if (!shelf || !prev || !SHORTS_SHELF_INTRO.test(prev.tagName)) return null;
   const sole = soleChannelCached(rendererData(prev));
   if (!sole?.name) return null;
-  const title = shelf.querySelector('yt-shelf-header-layout, yt-section-header-view-model, h2')?.textContent ?? '';
-  return title.toLowerCase().includes(sole.name.toLowerCase()) ? sole.id : null;
+  const title = (shelf.querySelector('yt-shelf-header-layout, yt-section-header-view-model, h2')?.textContent ?? '').trim().toLowerCase();
+  const name = sole.name.trim().toLowerCase();
+  // "Latest Shorts from X" names X among other words. A mixed shelf titled just "Shorts" must not go to a channel
+  // that happens to be called "Shorts".
+  return name && title.includes(name) && title !== name ? sole.id : null;
 }
 
 function scan(): void {
