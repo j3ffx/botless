@@ -35,6 +35,7 @@ Updates go through `CLAUDE.md` → CI and releases.
 | 2026-12-03 | Tiles on screen are checked in **reading order**. | A check takes 3 seconds, so the order is what users see. They used to be checked from the bottom of the screen upwards. |
 | 2026-12-03 | Still **no verdict from keywords** (titles, hashtags or descriptions that say "AI"), and no bundled list of channels. | Measured ([survey](SURVEY.md)): in 255 everyday videos, the 4 that said so in text already carried the label; in searches about AI, the unlabeled ones that said so were split between AI videos and people reviewing AI tools. The public channel lists are keyed by handle, under licenses that don't fit GPL, or unreviewed. |
 | 2026-12-03 | The prevalence of the label is **measured, by a script** (`npm run survey`), and the results are kept in `docs/SURVEY.md`. | "Is there more AI than before?" needs a baseline taken the same way each time. Manual only, like the live test: it talks to youtube.com. |
+| 2026-12-09 | Still **no verdict from a community list**, from what a channel says about itself, from viewers' comments or from upload patterns. | Measured on 190 channels of the largest list and 230 channels made by people ([survey](SURVEY.md)). YouTube already labels 70% of the list. The list names 3% of the human channels, mostly people who teach AI tools, and about a third of its channels that never carry the label look like ordinary ones. Text rules find 6 to 10 of 45 unlabeled list channels and accuse 6 to 33 of 66 people who teach AI. Its license (CC BY-NC) doesn't fit GPL either. |
 
 ## Open items
 
@@ -46,8 +47,10 @@ Updates go through `CLAUDE.md` → CI and releases.
   - The popup and Settings need their vote controls back.
   - A backend also needs a `host_permissions` entry for its origin, a privacy policy update, and opt-in consent.
 - **The label covers part of AI video only.** YouTube requires it for realistic content and, since May 2026,
-  adds it itself to photorealistic AI it detects; animated or plainly unreal AI needs none. Botless can't see
-  that part without another kind of evidence (see the ideas below, and why keywords were measured and set aside).
+  adds it itself to photorealistic AI it detects; animated or plainly unreal AI needs none. Measured on
+  2026-12-09 ([survey](SURVEY.md)): in an everyday walk, for every two channels found with the label, about one
+  more was on a community list without it. Nothing measured so far can flag those without also accusing
+  channels made by people (decision of 2026-12-09; see the ideas below).
 - **Channels that label most uploads, not all.** 2 of 20 surveyed channels had the label on about 5 of 6. With
   the default "90% of seen videos", such a channel goes back to *Inconclusive* once an unlabeled video is seen.
   The survey showed nothing between 50% and 80%, so a default around 75% would keep them *Probably AI*. Not
@@ -75,10 +78,15 @@ Ranked by how they were assessed:
    review AI tools.
 3. **Shared data / community votes** (phase 2). This is the real fix for the cold start, but it needs a
    server, a privacy notice and consent.
-4. **Other browsers.** Edge, Brave and Opera can use the same build (Edge Add-ons listing: `docs/EDGE.md`). Firefox needs a small port. The
+4. **A list the user imports.** Settings would read a list file the user downloaded (a community list such as
+   AiSList, or their own) and show its channels with a mark of their own ("On your list"), never as *Probably
+   AI*. No request and nothing bundled, so the privacy rules and the license question don't apply. It needs
+   compact storage: 68,000 IDs don't fit the marks object that every tab reads. Measured on 2026-12-09: such a
+   list also names about 3% of channels made by people.
+5. **Other browsers.** Edge, Brave and Opera can use the same build (Edge Add-ons listing: `docs/EDGE.md`). Firefox needs a small port. The
    mobile web (`m.youtube.com`, `ytm-*` markup) needs new selectors.
-5. **YouTube app.** It can't be modified by an extension. The only realistic route is a share-sheet
+6. **YouTube app.** It can't be modified by an extension. The only realistic route is a share-sheet
    companion app ("Share → Botless" shows the channel verdict), and that needs phase-2 shared data first.
    Modded clients (ReVanced etc.) were rejected: terms of service, and they can't be published.
-6. **Translations.** The UI and the store listing in other languages, through `chrome.i18n`. The UI is English
+7. **Translations.** The UI and the store listing in other languages, through `chrome.i18n`. The UI is English
    only for now, although detection already works in any language.

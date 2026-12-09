@@ -83,3 +83,70 @@ keywords ([roadmap](ROADMAP.md)).
 **What the label misses.** Eight channels from the searches about AI whose sampled video had no label: five
 had none on 5 other uploads either, including compilation channels of plainly generated clips. Two of the
 eight were people explaining AI tools, correctly unlabeled.
+
+### 2026-12-09: can anything else see the AI that carries no label?
+
+A one-off study, not part of `npm run survey`: 3,300 cookieless requests, 2 seconds apart. It measured three
+other kinds of evidence (a community list, what a channel says about itself, and what surrounds its videos) on
+two sets of channels, reading three videos of each (the newest, the 5th and the 20th upload):
+
+- **List channels.** 150 drawn at random from the blocklist of
+  [AiSList](https://github.com/Override92/AiSList) (68,763 channel IDs that day, "channels that primarily use
+  AI-generated content", kept by volunteers) and 40 from its warn list (1,252).
+- **Human channels.** 230 channels known to be made by people, picked by hand to be hard: 67 that review or
+  teach AI tools, 51 animators and studios, 47 large media and entertainment channels, 36 human-made channels in
+  the genres AI farms copy, 19 in other languages and 10 old ones.
+
+**Most of the list already carries the label.**
+
+| | Blocklist | Warn list | Human channels |
+|---|---|---|---|
+| Channels online, with videos read | 148 of 150 | 39 of 40 | 210 of 230 |
+| Label on at least one of the 3 videos | 103 (70%, 62%–76%) | 10 (26%, 15%–41%) | 3 (1.4%, 0.5%–4.1%) |
+| Label on at least two | 84 | 7 | 1 |
+
+The three human channels are people who show generated pictures in tutorials about AI tools.
+
+**A channel that doesn't label keeps not labeling.** 5 more uploads were read for the 43 blocklist channels
+without a label: 9 had one labeled video, 3 had two or more, and 34 had none in 8 videos. The 28 warn-list
+channels had none in 137 more videos. Reading more videos per channel would have turned 3 channels of 43 into
+a verdict, so it isn't worth the requests.
+
+**What a viewer meets is labeled less often than the list as a whole.** 20 of the 225 channels met in the
+everyday samples of 2026-12-03 are on AiSList. With three videos read, 7 of them carry the label and 13 don't
+(65%, 43%–82%), against 30% for list channels drawn at random. In that walk, for every two channels found with
+a label, about one more was on the list without one.
+
+**The list is least reliable where it would add something.**
+
+- Of the 230 human channels, the blocklist names 7 (3.0%, 1.5%–6.1%): 6 of the 67 about AI tools and 1 of the
+  163 others. Two smaller public lists name 2 and 14 of them; the second one blocks people who teach AI on
+  purpose.
+- The 34 blocklist channels with no label in 8 videos were sorted by reading their names, descriptions and
+  titles, not by watching them: about 8 publish generated pictures, about 15 put a synthetic voice or generated
+  music over ordinary pictures, and about 11 look like ordinary channels (game guides, film essays, sports
+  clips, a military-history narrator).
+
+**What a channel says about itself.** Exact rules were tried: expressions such as "AI-generated" or "made with
+AI" and hashtags such as `#aiart` or `#sora`, looked for in the channel's description and keywords, in the
+descriptions, hashtags and creator tags of the sampled videos, and in the titles of 80 uploads.
+
+| Rule | Blocklist channels without a label (45) | Humans about AI tools (66) | Other humans (144) |
+|---|---|---|---|
+| Any of those places | 10 | 33 | 3 |
+| Only the channel description, two video descriptions, or three upload titles | 6 | 6 | 1 |
+
+The three other humans are two virtual-avatar channels and a clip channel whose description says it never
+features AI-generated content.
+
+**Viewers' comments.** The answer to a check includes the top comment, at no extra request. One list channel
+in four had one (Shorts carry none), against nine human channels in ten. It mentioned AI or "slop" under 2 of
+the 74 list channels without a label and under 24 of the 210 human ones, for instance to say "this is not AI"
+under a visual-effects channel.
+
+**Upload patterns.** 47% of the blocklist channels (69 of 148) sit in YouTube's default category "People &
+Blogs", against 4% of the human ones (8 of 210); 30% have fewer than 20 uploads, against 1%. Publishing once a
+day or more doesn't tell them apart (26% against 17%). These are hints, and none is a proof.
+
+None of the three reaches the bar of accusing no human channel, and the community list comes closest. The
+verdict therefore still rests on YouTube's label alone ([roadmap](ROADMAP.md)).
