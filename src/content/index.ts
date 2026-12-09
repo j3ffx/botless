@@ -149,6 +149,7 @@ const checker = createChecker({
   send,
   record: (cid) => channels.get(cid) ?? undefined,
   override: (cid) => overrides[cid],
+  aiRatio: () => settings.thresholds.aiRatio,
   active: () => alive() && checksOn(settings) && document.visibilityState === 'visible',
 });
 
@@ -197,7 +198,7 @@ function pass(): void {
     }
     const channelResult = verdictFor(cid);
     if (!channelResult) continue; // loading; the load callback schedules another pass
-    if (visible?.has(el) && vid && checkNeed(channels.get(cid) ?? undefined, overrides[cid])) offers.push([vid, cid]);
+    if (visible?.has(el) && vid && checkNeed(channels.get(cid) ?? undefined, overrides[cid], settings.thresholds.aiRatio)) offers.push([vid, cid]);
     // A video carrying YouTube's own AI label is AI content even if its channel isn't judged yet.
     const result = withVideoLabel(channelResult, !!vid && channels.get(cid)?.videos[vid] === 1, overrides[cid]);
     const action = result.verdict ? settings.actions[result.verdict] : 'none';

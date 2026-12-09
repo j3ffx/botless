@@ -30,17 +30,20 @@ export const MAX_UPLOADS = 100;
 /**
  * What a channel needs next:
  *  'video'   — nothing known yet: check the video on the tile.
- *  'confirm' — exactly one video seen and it was labeled: check one more of its videos before saying
- *              "Probably AI" (one label alone only makes it Inconclusive).
- *  null      — enough data already, or the user marked it themselves.
+ *  'confirm' — one label, and the videos seen can't settle it: check one more of its videos. Either exactly one
+ *              video was seen and it was labeled (one label alone only makes it Inconclusive), or two were
+ *              seen and only one was labeled, when two of three would be enough for "Probably AI" (`aiRatio`,
+ *              the labeled share from the settings).
+ *  null      — enough data already, or the user marked it themselves. Never more than three checks a channel.
  */
 export type CheckNeed = 'video' | 'confirm' | null;
 
-export function checkNeed(record: ChannelRecord | undefined, override: Override | undefined): CheckNeed {
+export function checkNeed(record: ChannelRecord | undefined, override: Override | undefined, aiRatio: number): CheckNeed {
   if (override) return null;
   const flags = record ? Object.values(record.videos) : [];
   if (flags.length === 0) return 'video';
   if (flags.length === 1 && flags[0] === 1) return 'confirm';
+  if (flags.length === 2 && flags.filter((f) => f === 1).length === 1 && 2 / 3 >= aiRatio) return 'confirm';
   return null;
 }
 

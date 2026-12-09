@@ -165,3 +165,14 @@ AI* and no other human channel is: the one concerned labels every video (tutoria
 already *Probably AI* at 90%. None of 210 is not proof of none (95% upper bound: 1.8%): a person who labels two
 tutorials of three would be flagged. This is why the default went from 90% to 65% ([roadmap](ROADMAP.md)).
 
+**What a third check adds.** Background checks stopped at two videos: a first label, then one confirmation.
+The checks were replayed on the channels with three videos read, in every order the videos can be met:
+
+| | Blocklist channels (133) | Human channels (209) |
+|---|---|---|
+| One confirmation, 90% | 64 *Probably AI*, 1.57 requests a channel | 1, 1.01 requests |
+| A third video when the first two disagree, 65% | 71, 1.65 requests | 1, 1.01 requests |
+| All three videos seen, 65% | 77 | 1 |
+
+The rest is out of reach of a check: a channel whose first video seen has no label is not looked at again.
+

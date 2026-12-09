@@ -95,6 +95,8 @@ anything:
 2. If that video carries the label, it checks one more of the channel's uploads. Two of two labeled gives
    **Probably AI**. One label alone only gives Inconclusive. The list of uploads comes with the first answer,
    so this takes two requests in all (three for a Shorts tile, whose channel isn't known beforehand).
+3. If the second video has no label, a third one settles it: two of three labeled is enough by default.
+   A channel is never checked more than three times.
 
 Tiles are checked in reading order: of those on screen, the first one first. Results count exactly like
 videos you watched. The limits:

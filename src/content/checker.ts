@@ -14,6 +14,7 @@
  * - Results are recorded exactly like a watched video (`observe`), so the normal scoring applies.
  * - A first label is confirmed with one more of the channel's videos. Its uploads come back with the first
  *   answer when the tile names its channel (2 requests in all); a tile that doesn't (a Short) costs one more.
+ *   If that second video has no label, a third one settles it (checkNeed).
  */
 import {
   checkNeed,
@@ -34,13 +35,15 @@ export interface CheckerDeps {
   send: (msg: SwRequest) => Promise<any>;
   record: (channelId: string) => ChannelRecord | undefined;
   override: (channelId: string) => Override | undefined;
+  /** The labeled share needed for "Probably AI" (settings): decides whether a third video is worth a request. */
+  aiRatio: () => number;
   /** Enabled, opted in, extension still connected, tab visible. */
   active: () => boolean;
 }
 
 /**
  * 'video'   — check this video. channelId null = a tile that doesn't say its channel (Shorts): the check reveals it.
- * 'uploads' — the channel has exactly one (labeled) video and we don't know its other uploads: ask again for that
+ * 'uploads' — the channel has a labeled video and we don't know its other uploads: ask again for that
  *             video, this time with the channel's uploads playlist, to learn which video can confirm the label.
  */
 type Job = { kind: 'video'; videoId: string; channelId: string | null } | { kind: 'uploads'; videoId: string; channelId: string };
@@ -48,9 +51,9 @@ type Job = { kind: 'video'; videoId: string; channelId: string | null } | { kind
 export function createChecker(deps: CheckerDeps) {
   /** Tiles on screen: videoId -> channelId (null if unknown), insertion order = offer order (newest last). */
   const pending = new Map<string, string | null>();
-  /** Videos picked to confirm a single label: videoId -> channelId. Served first. */
+  /** Videos picked to confirm a label: videoId -> channelId. Served first. */
   const confirmVideos = new Map<string, string>();
-  /** Channels with a single label, waiting for a video to confirm it. */
+  /** Channels with a label to confirm, waiting for a video to do it. */
   const confirms = new Set<string>();
   /** Videos this tab already checked (or failed to): never retried in this tab. */
   const tried = new Set<string>();
@@ -99,10 +102,10 @@ export function createChecker(deps: CheckerDeps) {
     const mine = replied.get(channelId);
     return mine && (!page || mine.lastSeen > page.lastSeen) ? mine : page;
   };
-  const need = (channelId: string) => checkNeed(latest(channelId), deps.override(channelId));
+  const need = (channelId: string) => checkNeed(latest(channelId), deps.override(channelId), deps.aiRatio());
   const unseen = (videoId: string, channelId: string): boolean => !tried.has(videoId) && !(videoId in (latest(channelId)?.videos ?? {}));
 
-  /** How to confirm a channel's single label, cheapest first; null if nothing can (any more) in this tab. */
+  /** How to confirm a channel's label, cheapest first; null if nothing can (any more) in this tab. */
   function confirmJob(channelId: string): Job | null {
     const record = latest(channelId);
     // 1. One of its uploads, known from an earlier answer.
@@ -115,7 +118,7 @@ export function createChecker(deps: CheckerDeps) {
       return { kind: 'video', videoId, channelId };
     }
     // 3. Ask which uploads it has, around the video that carried the label.
-    const labeled = Object.keys(record?.videos ?? {})[0];
+    const labeled = Object.entries(record?.videos ?? {}).find(([, flag]) => flag === 1)?.[0];
     if (labeled && !asked.has(channelId)) return { kind: 'uploads', videoId: labeled, channelId };
     return null;
   }
@@ -210,7 +213,7 @@ export function createChecker(deps: CheckerDeps) {
       labeled: r.disclosure === 'ai',
     })) as ChannelSummary | undefined;
     if (summary?.record) replied.set(channelId, summary.record);
-    if (summary && checkNeed(summary.record, summary.override) === 'confirm') confirms.add(channelId);
+    if (summary && checkNeed(summary.record, summary.override, deps.aiRatio()) === 'confirm') confirms.add(channelId);
   }
 
   /** Returns how long to wait before the next job. */

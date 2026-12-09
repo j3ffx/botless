@@ -35,15 +35,24 @@ const nextResponse = (...sections: object[]) => ({
 
 describe('checkNeed', () => {
   it('checks unknown channels, confirms a single labeled video, and otherwise stops', () => {
-    expect(checkNeed(undefined, undefined)).toBe('video');
-    expect(checkNeed(rec({}), undefined)).toBe('video');
-    expect(checkNeed(rec({ aaaaaaaaaaa: 1 }), undefined)).toBe('confirm');
-    expect(checkNeed(rec({ aaaaaaaaaaa: 0 }), undefined)).toBeNull();
-    expect(checkNeed(rec({ aaaaaaaaaaa: 1, bbbbbbbbbbb: 1 }), undefined)).toBeNull();
+    expect(checkNeed(undefined, undefined, 0.65)).toBe('video');
+    expect(checkNeed(rec({}), undefined, 0.65)).toBe('video');
+    expect(checkNeed(rec({ aaaaaaaaaaa: 1 }), undefined, 0.65)).toBe('confirm');
+    expect(checkNeed(rec({ aaaaaaaaaaa: 0 }), undefined, 0.65)).toBeNull();
+    expect(checkNeed(rec({ aaaaaaaaaaa: 1, bbbbbbbbbbb: 1 }), undefined, 0.65)).toBeNull();
+  });
+
+  it('asks for a third video when two disagree, if two of three would be enough', () => {
+    expect(checkNeed(rec({ aaaaaaaaaaa: 1, bbbbbbbbbbb: 0 }), undefined, 0.65)).toBe('confirm');
+    expect(checkNeed(rec({ aaaaaaaaaaa: 0, bbbbbbbbbbb: 1 }), undefined, 0.65)).toBe('confirm');
+    expect(checkNeed(rec({ aaaaaaaaaaa: 1, bbbbbbbbbbb: 0 }), undefined, 0.9)).toBeNull(); // 2 of 3 is below 90%
+    expect(checkNeed(rec({ aaaaaaaaaaa: 0, bbbbbbbbbbb: 0 }), undefined, 0.65)).toBeNull();
+    expect(checkNeed(rec({ aaaaaaaaaaa: 1, bbbbbbbbbbb: 0, ccccccccccc: 1 }), undefined, 0.65)).toBeNull();
+    expect(checkNeed(rec({ aaaaaaaaaaa: 1, bbbbbbbbbbb: 0, ccccccccccc: 0 }), undefined, 0.65)).toBeNull();
   });
 
   it('never checks channels the user marked', () => {
-    expect(checkNeed(undefined, { verdict: 'human', at: 0 })).toBeNull();
+    expect(checkNeed(undefined, { verdict: 'human', at: 0 }, 0.65)).toBeNull();
   });
 });
 

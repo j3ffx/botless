@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createChecker } from '../src/content/checker';
 import { NEXT_FIELDS } from '../src/shared/check';
 import type { SwRequest } from '../src/shared/messages';
+import { DEFAULT_SETTINGS } from '../src/shared/settings';
 import type { ChannelRecord, Override } from '../src/shared/types';
 import { addObservation } from '../src/shared/verdict';
 import { MADE_WITH_AI_SECTION, watchResponse } from './fixtures';
@@ -60,6 +61,8 @@ function setup(opts: {
    */
   lagMs?: number;
   overrides?: Record<string, Override>;
+  /** The labeled share needed for "Probably AI" in the settings. Default: Botless's own default. */
+  aiRatio?: number;
 }) {
   const records: Record<string, ChannelRecord> = {};
   const sent: SwRequest[] = [];
@@ -105,6 +108,7 @@ function setup(opts: {
     send,
     record: (cid) => seen[cid],
     override: (cid) => opts.overrides?.[cid],
+    aiRatio: () => opts.aiRatio ?? DEFAULT_SETTINGS.thresholds.aiRatio,
     active: () => true,
   });
   return { checker, records, sent, fetched, urls };
@@ -203,6 +207,43 @@ describe('background checker', () => {
     await settle();
     expect(fetched).toEqual(['ZneqyXsgpO4+uploads']);
     expect(records[CID]!.videos).toEqual({ ZneqyXsgpO4: 1 });
+  });
+
+  it('settles a label the second video did not confirm with a third one: three requests at most', async () => {
+    const { checker, records, fetched } = setup({
+      labels: { ZneqyXsgpO4: true, D1hIn4SA_q4: true },
+      uploads: ['ZneqyXsgpO4', 'TCp_fT90F5s', 'D1hIn4SA_q4', 'JsBZOcqZerk'],
+    });
+    checker.offer('ZneqyXsgpO4', CID);
+    await until(() => Object.keys(records[CID]?.videos ?? {}).length === 3);
+    await settle();
+    expect(fetched).toEqual(['ZneqyXsgpO4+uploads', 'TCp_fT90F5s', 'D1hIn4SA_q4']);
+    expect(records[CID]!.videos).toEqual({ ZneqyXsgpO4: 1, TCp_fT90F5s: 0, D1hIn4SA_q4: 1 });
+  });
+
+  it('asks for no third video when two of three would not be enough for the user', async () => {
+    const { checker, records, fetched } = setup({
+      labels: { ZneqyXsgpO4: true, D1hIn4SA_q4: true },
+      uploads: ['ZneqyXsgpO4', 'TCp_fT90F5s', 'D1hIn4SA_q4'],
+      aiRatio: 0.9,
+    });
+    checker.offer('ZneqyXsgpO4', CID);
+    await until(() => Object.keys(records[CID]?.videos ?? {}).length === 2);
+    await settle();
+    expect(fetched).toEqual(['ZneqyXsgpO4+uploads', 'TCp_fT90F5s']);
+  });
+
+  it('settles a disagreement left by an earlier session, asking around the labeled video', async () => {
+    const { checker, records, fetched } = setup({
+      labels: { TCp_fT90F5s: true, D1hIn4SA_q4: true },
+      uploads: ['ZneqyXsgpO4', 'TCp_fT90F5s', 'D1hIn4SA_q4'],
+      known: { ZneqyXsgpO4: 0, TCp_fT90F5s: 1 },
+    });
+    checker.offer('ZneqyXsgpO4', CID); // the tile is a video already seen
+    await until(() => Object.keys(records[CID]?.videos ?? {}).length === 3);
+    await settle();
+    expect(fetched).toEqual(['TCp_fT90F5s+uploads', 'D1hIn4SA_q4']);
+    expect(records[CID]!.videos).toMatchObject({ D1hIn4SA_q4: 1 });
   });
 
   it('stops after one unlabeled video (no confirmation needed)', async () => {
