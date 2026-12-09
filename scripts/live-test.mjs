@@ -208,7 +208,8 @@ try {
       layout: [...(list?.children ?? [])].map((el) => (el.localName === 'grid-shelf-view-model' ? `shelf "${title(el)}"` : el.localName)).join(', '),
     };
   });
-  check(found.videos > 0 && found.stamped === found.videos, `search tiles carry their channel IDs (${found.stamped} of ${found.videos})`);
+  if (found.videos) check(found.stamped === found.videos, `search tiles carry their channel IDs (${found.stamped} of ${found.videos})`);
+  else skip(`no video in the results this time (${found.layout})`);
   if (found.shorts) check(found.attributed === found.shorts, `the channel's own Shorts shelf is attributed to it (${found.attributed} of ${found.shorts})`);
   else skip('no "Latest Shorts from …" shelf in the results this time');
   if (found.stamped !== found.videos || found.attributed !== found.shorts) console.log(`  results: ${found.layout}`);
