@@ -17,7 +17,18 @@ export interface Thresholds {
   humanScore: number;
 }
 
+/**
+ * Bumped when a default changes and people who never chose the old value should get the new one. Stored
+ * settings carry every value, chosen or not, so the old default can't be told from a choice any other way.
+ *  2 (0.3.0): the labeled share for "Probably AI" went from 90% to 65% (docs/SURVEY.md, 2026-12-09).
+ */
+export const SETTINGS_REVISION = 2;
+/** The labeled share that was the default before revision 2. */
+const OLD_AI_RATIO = 0.9;
+
 export interface Settings {
+  /** Which defaults these settings were last read with (SETTINGS_REVISION). */
+  revision: number;
   enabled: boolean;
   thresholds: Thresholds;
   actions: Record<Verdict, Action>;
@@ -42,9 +53,11 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  revision: SETTINGS_REVISION,
   enabled: true,
   thresholds: {
-    aiRatio: 0.9,
+    // Two labeled videos of three. Measured on 2026-12-09: no channel made by people sat between one and all.
+    aiRatio: 0.65,
     minVideosForRatio: 2,
     humanMinVideos: 5,
     minVotes: 5,
@@ -79,10 +92,13 @@ export function normalizeSettings(raw: unknown): Settings {
   const dt = d.thresholds;
   const act = (v: unknown, fb: Action): Action => (ACTIONS.includes(v as Action) ? (v as Action) : fb);
   const a = (r.actions ?? {}) as Partial<Record<Verdict, Action>>;
+  // Saved before revision 2 with the old default: nobody chose it, so it follows the default.
+  const aiRatio = !(typeof r.revision === 'number' && r.revision >= 2) && t.aiRatio === OLD_AI_RATIO ? dt.aiRatio : t.aiRatio;
   return {
+    revision: SETTINGS_REVISION,
     enabled: typeof r.enabled === 'boolean' ? r.enabled : d.enabled,
     thresholds: {
-      aiRatio: clamp(t.aiRatio, 0.05, 1, dt.aiRatio),
+      aiRatio: clamp(aiRatio, 0.05, 1, dt.aiRatio),
       minVideosForRatio: Math.round(clamp(t.minVideosForRatio, 1, 100, dt.minVideosForRatio)),
       humanMinVideos: Math.round(clamp(t.humanMinVideos, 1, 1000, dt.humanMinVideos)),
       minVotes: Math.round(clamp(t.minVotes, 1, 10000, dt.minVotes)),

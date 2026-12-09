@@ -150,3 +150,18 @@ day or more doesn't tell them apart (26% against 17%). These are hints, and none
 
 None of the three reaches the bar of accusing no human channel, and the community list comes closest. The
 verdict therefore still rests on YouTube's label alone ([roadmap](ROADMAP.md)).
+
+**What the same channels say about the threshold.** With the three videos read per channel:
+
+| Labeled videos | Blocklist channels (148) | Human channels (210) |
+|---|---|---|
+| All of them | 65 | 1 |
+| 2 of 3 | 19 | 0 |
+| 1 only | 19 | 2 |
+| None | 45 | 207 |
+
+With "90% of seen videos", the 19 channels at two of three stayed *Inconclusive*. At 65% they are *Probably
+AI* and no other human channel is: the one concerned labels every video (tutorials about AI tools) and was
+already *Probably AI* at 90%. None of 210 is not proof of none (95% upper bound: 1.8%): a person who labels two
+tutorials of three would be flagged. This is why the default went from 90% to 65% ([roadmap](ROADMAP.md)).
+

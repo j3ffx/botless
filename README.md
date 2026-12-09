@@ -40,7 +40,7 @@ unit tested. Each signal adds to a score between −1 and +1:
 | # | Signal | Contribution | Notes |
 |---|---|---|---|
 | 1 | **Your manual mark** | decides the verdict | Always wins, and only for you. |
-| 2 | **Official label ratio**: share of the channel's videos *you've watched* that carry YouTube's own "Made with AI" disclosure | **+1.0** if ratio ≥ 90% (configurable) and at least 2 videos seen | Strongest automatic signal. Enough for "Probably AI" by itself. |
+| 2 | **Official label ratio**: share of the channel's videos *you've watched* that carry YouTube's own "Made with AI" disclosure | **+1.0** if ratio ≥ 65% (configurable) and at least 2 videos seen | Strongest automatic signal. Enough for "Probably AI" by itself. |
 | 2b | Some labeled videos, but below the ratio or sample size | +0.3 + 0.3 × ratio (max 0.6) | Never enough for "Probably AI" alone. A creator who used AI once is not an AI channel. |
 | 3 | No labels across 5+ watched videos | −0.5 | Weak evidence, because many creators never disclose. |
 | 4 | **Community votes** | ±0.8 × (ai − human) / total | Not built yet ([roadmap](docs/ROADMAP.md)): the model is ready, but there are no votes to count. |

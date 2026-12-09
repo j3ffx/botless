@@ -52,8 +52,8 @@ describe('resolveVerdict cache + TTL', () => {
   });
 
   it('invalidates the cache when thresholds change', () => {
-    const cached = withFreshCache(recordWith(8, 2), s, 0); // 80%: inconclusive at the default 90%
-    const looser = { ...s, thresholds: { ...s.thresholds, aiRatio: 0.75 } };
+    const cached = withFreshCache(recordWith(6, 4), s, 0); // 60%: inconclusive at the default 65%
+    const looser = { ...s, thresholds: { ...s.thresholds, aiRatio: 0.5 } };
     expect(resolveVerdict(cached, undefined, looser, 1).result.verdict).toBe('ai');
   });
 

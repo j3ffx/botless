@@ -36,6 +36,7 @@ Updates go through `CLAUDE.md` → CI and releases.
 | 2026-12-03 | Still **no verdict from keywords** (titles, hashtags or descriptions that say "AI"), and no bundled list of channels. | Measured ([survey](SURVEY.md)): in 255 everyday videos, the 4 that said so in text already carried the label; in searches about AI, the unlabeled ones that said so were split between AI videos and people reviewing AI tools. The public channel lists are keyed by handle, under licenses that don't fit GPL, or unreviewed. |
 | 2026-12-03 | The prevalence of the label is **measured, by a script** (`npm run survey`), and the results are kept in `docs/SURVEY.md`. | "Is there more AI than before?" needs a baseline taken the same way each time. Manual only, like the live test: it talks to youtube.com. |
 | 2026-12-09 | Still **no verdict from a community list**, from what a channel says about itself, from viewers' comments or from upload patterns. | Measured on 190 channels of the largest list and 230 channels made by people ([survey](SURVEY.md)). YouTube already labels 70% of the list. The list names 3% of the human channels, mostly people who teach AI tools, and about a third of its channels that never carry the label look like ordinary ones. Text rules find 6 to 10 of 45 unlabeled list channels and accuse 6 to 33 of 66 people who teach AI. Its license (CC BY-NC) doesn't fit GPL either. |
+| 2026-12-09 | The default labeled share for **Probably AI** is **65%** (two videos of three), down from 90%. Settings saved with the old default move to the new one; a share chosen afterwards is kept. | Measured ([survey](SURVEY.md)): 19 of 148 channels of a community list had the label on two of three videos and stayed Inconclusive. Of 210 channels made by people, none sat between one labeled video and all of them. One label alone still never makes a channel "Probably AI". |
 
 ## Open items
 
@@ -51,10 +52,6 @@ Updates go through `CLAUDE.md` → CI and releases.
   2026-12-09 ([survey](SURVEY.md)): in an everyday walk, for every two channels found with the label, about one
   more was on a community list without it. Nothing measured so far can flag those without also accusing
   channels made by people (decision of 2026-12-09; see the ideas below).
-- **Channels that label most uploads, not all.** 2 of 20 surveyed channels had the label on about 5 of 6. With
-  the default "90% of seen videos", such a channel goes back to *Inconclusive* once an unlabeled video is seen.
-  The survey showed nothing between 50% and 80%, so a default around 75% would keep them *Probably AI*. Not
-  changed: the sample is small, and the threshold is a setting.
 - **Speed of the first verdicts on a page.** Checks are 3 seconds apart, so a screen of unknown channels takes
   half a minute or more. Letting the first two or three go out together (same average rate) would show the
   top tiles' verdicts in about a second. Not done: the fixed spacing is deliberate (decision of 2026-09-28),

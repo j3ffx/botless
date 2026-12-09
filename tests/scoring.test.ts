@@ -22,16 +22,19 @@ describe('computeVerdict', () => {
     expect(r.verdict).toBe('ai');
     expect(r.reasons.map((x) => x.signal)).toEqual(['ratio']);
     expect(v(2, 2).verdict).toBe('ai');
+    expect(v(3, 2).verdict).toBe('ai'); // two of three: the default since 0.3.0
   });
 
   it('stays inconclusive below the ratio or sample size', () => {
-    expect(v(10, 8).verdict).toBe('inconclusive'); // 80% < 90%
+    expect(v(10, 6).verdict).toBe('inconclusive'); // 60% < 65%
+    expect(v(2, 1).verdict).toBe('inconclusive'); // one of two is not enough
     expect(v(1, 1).verdict).toBe('inconclusive'); // needs 2 videos
     expect(v(1, 1).reasons[0]!.text).toMatch(/need 2\+ videos/);
   });
 
   it('respects a custom ratio threshold', () => {
-    expect(computeVerdict({ videosSeen: 10, videosLabeled: 8 }, { ...t, aiRatio: 0.75 }).verdict).toBe('ai');
+    expect(computeVerdict({ videosSeen: 10, videosLabeled: 8 }, { ...t, aiRatio: 0.9 }).verdict).toBe('inconclusive');
+    expect(computeVerdict({ videosSeen: 10, videosLabeled: 6 }, { ...t, aiRatio: 0.6 }).verdict).toBe('ai');
   });
 
   it('treats many unlabeled videos as weak human evidence', () => {
