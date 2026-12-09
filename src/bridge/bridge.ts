@@ -99,8 +99,8 @@ function stamp(el: AnyEl): boolean {
 /**
  * Shorts tiles carry no channel data (docs/YOUTUBE-DOM.md §2). Infer it only where the context is unambiguous:
  *  1. On a channel's own page, every Shorts tile belongs to that channel.
- *  2. In search, a "Latest Shorts from X" shelf directly follows X's "Latest from X" shelf or X's channel card;
- *     accept it when that element is about exactly one channel and the Shorts shelf's title names that channel.
+ *  2. In search, a "Latest Shorts from X" shelf follows X's "Latest from X" shelf or X's channel card, with at
+ *     most ads in between; accept it when that element is about exactly one channel and the Shorts shelf's title names that channel.
  */
 // Channel-less Shorts tiles are retried on every scan, so never walk the same shelf data twice.
 // Keyed by the data object itself: when YouTube swaps a shelf's data, the old entry is simply unreachable.
@@ -123,7 +123,9 @@ function contextChannelId(el: Element): string | null {
     return lastInfo.channelId;
   }
   const shelf = el.closest('grid-shelf-view-model');
-  const prev = shelf?.previousElementSibling as AnyEl | null | undefined;
+  let prev = shelf?.previousElementSibling as AnyEl | null | undefined;
+  // YouTube may slip an ad between the two (seen 2026-12-09): it says nothing about whose shelf this is.
+  while (prev?.tagName === 'YTD-AD-SLOT-RENDERER') prev = prev.previousElementSibling as AnyEl | null;
   // X's "Latest from X" shelf or, when X has none, X's channel card (verified 2026-12-03): both name one channel.
   if (!shelf || !prev || !SHORTS_SHELF_INTRO.test(prev.tagName)) return null;
   const sole = soleChannelCached(rendererData(prev));

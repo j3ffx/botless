@@ -76,6 +76,25 @@ describe('bridge: search results', () => {
     expect(tile('fffffffffff')!.dataset.botlessCid).toBe(OTHER);
     for (const id of ['ddddddddddd', 'eeeeeeeeeee', 'ggggggggggg']) expect(tile(id)!.dataset.botlessCid, id).toBeUndefined();
   });
+
+  it('looks past an ad between the channel card and its Shorts shelf, and past nothing else', async () => {
+    // The layout seen on 2026-12-09, signed out: channel card, an ad, "Latest Shorts from X".
+    document.body.innerHTML =
+      '<ytd-channel-renderer id="card"></ytd-channel-renderer>' +
+      '<ytd-ad-slot-renderer></ytd-ad-slot-renderer>' +
+      shelf('Latest Shorts from We R Cinephiles', 'hhhhhhhhhhh') +
+      '<ytd-channel-renderer id="card2"></ytd-channel-renderer>' +
+      '<ytd-video-renderer></ytd-video-renderer>' +
+      shelf('Latest Shorts from Veritasium', 'iiiiiiiiiii');
+    Object.assign(document.getElementById('card')!, { data: about(CID, 'We R Cinephiles') });
+    Object.assign(document.getElementById('card2')!, { data: about(OTHER, 'Veritasium') });
+    navigate('https://www.youtube.com/results?search_query=We+R+Cinephiles', {});
+
+    await until(() => tile('hhhhhhhhhhh')?.dataset.botlessCid && tile('iiiiiiiiiii'));
+    expect(tile('hhhhhhhhhhh')!.dataset.botlessCid).toBe(CID);
+    expect(tile('hhhhhhhhhhh')!.dataset.botlessInferred).toBe('1');
+    expect(tile('iiiiiiiiiii')!.dataset.botlessCid).toBeUndefined();
+  });
 });
 
 describe('bridge: watch pages', () => {
