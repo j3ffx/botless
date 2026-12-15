@@ -34,11 +34,11 @@
     "prepare": "node scripts/setup-hooks.mjs"
   },
   "devDependencies": {
-    "@types/chrome": "^0.3.9",
+    "@types/chrome": "^0.3.10",
     "@types/node": "^22.20.7",
     "esbuild": "^0.28.2",
     "happy-dom": "^21.0.4",
-    "oxc-parser": "^0.161.0",
+    "oxc-parser": "^0.162.0",
     "puppeteer-core": "^25.19.0",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
