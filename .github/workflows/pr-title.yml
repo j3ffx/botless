@@ -1,4 +1,4 @@
-# Pull requests are squash-merged, so the PR title becomes the commit message on main. Check it follows
+# A pull request squashed into one commit takes its title as the message on main. Check it follows
 # Conventional Commits like every other commit. A separate workflow so that editing the title re-runs only
 # this check, not the whole CI.
 name: PR title

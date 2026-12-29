@@ -47,8 +47,18 @@ BREAKING CHANGE: … (when relevant)
   footer.
 - Keep commits small and logical, one type per commit. If a change needs two types, split it into two
   commits.
-- Pull requests are **squash-merged**: the PR title becomes the commit on `main`, so it follows the same
-  rules (checked by `.github/workflows/pr-title.yml`).
+- Pull requests land on `main` **from a local clone**, never through GitHub's merge button, `gh pr merge` or
+  auto-merge: GitHub stamps the commit with the time and time zone of whoever merges. Cherry-pick the PR's
+  commits (squash them if they make one change), date them at noon UTC, run `npm run verify` and
+  `npm run smoke`, push, then close the PR naming the commit:
+
+  ```bash
+  D="$(date -u +%F)T12:00:00+0000"
+  GIT_COMMITTER_DATE=$D git cherry-pick <sha>
+  GIT_COMMITTER_DATE=$D git commit --amend --no-edit --date="$D"
+  ```
+
+- PR titles follow the same rules as commits (checked by `.github/workflows/pr-title.yml`).
 - Commits before `ce9d981` predate this rule. Don't rewrite them.
 
 ## CI and releases
